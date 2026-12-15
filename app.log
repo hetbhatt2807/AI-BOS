@@ -1,0 +1,296 @@
+2026-12-14 21:30:06,776 - INFO - [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5000
+ * Running on http://10.170.247.147:5000
+2026-12-14 21:30:06,777 - INFO - [33mPress CTRL+C to quit[0m
+2026-12-14 21:30:06,779 - INFO -  * Restarting with stat
+2026-12-14 21:30:09,775 - WARNING -  * Debugger is active!
+2026-12-14 21:30:09,776 - INFO -  * Debugger PIN: 122-580-580
+2026-12-14 21:30:09,833 - INFO - 127.0.0.1 - - [14/Dec/2026 21:30:09] "GET / HTTP/1.1" 200 -
+2026-12-14 21:30:09,890 - INFO - 127.0.0.1 - - [14/Dec/2026 21:30:09] "[36mGET /js/demo_data.js HTTP/1.1[0m" 304 -
+2026-12-14 21:30:09,892 - INFO - 127.0.0.1 - - [14/Dec/2026 21:30:09] "[36mGET /css/styles.css HTTP/1.1[0m" 304 -
+2026-12-14 21:30:09,893 - INFO - 127.0.0.1 - - [14/Dec/2026 21:30:09] "[36mGET /js/api.js HTTP/1.1[0m" 304 -
+2026-12-14 21:30:09,900 - INFO - 127.0.0.1 - - [14/Dec/2026 21:30:09] "GET /js/app.js HTTP/1.1" 200 -
+2026-12-14 21:30:10,756 - INFO - 127.0.0.1 - - [14/Dec/2026 21:30:10] "[36mGET / HTTP/1.1[0m" 304 -
+2026-12-14 21:30:10,969 - INFO - 127.0.0.1 - - [14/Dec/2026 21:30:10] "GET /outlet/public-list HTTP/1.1" 200 -
+2026-12-14 21:31:19,858 - INFO - [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5000
+ * Running on http://10.170.247.147:5000
+2026-12-14 21:31:19,859 - INFO - [33mPress CTRL+C to quit[0m
+2026-12-14 21:31:19,860 - INFO -  * Restarting with stat
+2026-12-14 21:31:22,431 - WARNING -  * Debugger is active!
+2026-12-14 21:31:22,432 - INFO -  * Debugger PIN: 122-580-580
+2026-12-14 21:31:23,007 - INFO - 127.0.0.1 - - [14/Dec/2026 21:31:23] "[36mGET / HTTP/1.1[0m" 304 -
+2026-12-14 21:31:23,049 - INFO - 127.0.0.1 - - [14/Dec/2026 21:31:23] "[36mGET /css/styles.css HTTP/1.1[0m" 304 -
+2026-12-14 21:31:23,054 - INFO - 127.0.0.1 - - [14/Dec/2026 21:31:23] "[36mGET /js/demo_data.js HTTP/1.1[0m" 304 -
+2026-12-14 21:31:23,056 - INFO - 127.0.0.1 - - [14/Dec/2026 21:31:23] "[36mGET /js/api.js HTTP/1.1[0m" 304 -
+2026-12-14 21:31:23,058 - INFO - 127.0.0.1 - - [14/Dec/2026 21:31:23] "GET /js/app.js HTTP/1.1" 200 -
+2026-12-14 21:31:23,397 - INFO - 127.0.0.1 - - [14/Dec/2026 21:31:23] "[36mGET / HTTP/1.1[0m" 304 -
+2026-12-14 21:31:23,450 - INFO - 127.0.0.1 - - [14/Dec/2026 21:31:23] "GET /outlet/public-list HTTP/1.1" 200 -
+2026-12-14 21:32:17,594 - INFO - 127.0.0.1 - - [14/Dec/2026 21:32:17] "[36mGET / HTTP/1.1[0m" 304 -
+2026-12-14 21:32:17,641 - INFO - 127.0.0.1 - - [14/Dec/2026 21:32:17] "[36mGET /js/api.js HTTP/1.1[0m" 304 -
+2026-12-14 21:32:17,643 - INFO - 127.0.0.1 - - [14/Dec/2026 21:32:17] "[36mGET /js/demo_data.js HTTP/1.1[0m" 304 -
+2026-12-14 21:32:17,644 - INFO - 127.0.0.1 - - [14/Dec/2026 21:32:17] "[36mGET /css/styles.css HTTP/1.1[0m" 304 -
+2026-12-14 21:32:17,654 - INFO - 127.0.0.1 - - [14/Dec/2026 21:32:17] "[36mGET /js/app.js HTTP/1.1[0m" 304 -
+2026-12-14 21:32:18,093 - INFO - 127.0.0.1 - - [14/Dec/2026 21:32:18] "[36mGET / HTTP/1.1[0m" 304 -
+2026-12-14 21:32:18,173 - INFO - 127.0.0.1 - - [14/Dec/2026 21:32:18] "GET /outlet/public-list HTTP/1.1" 200 -
+2026-12-14 21:33:42,694 - INFO - [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5000
+ * Running on http://10.170.247.147:5000
+2026-12-14 21:33:42,694 - INFO - [33mPress CTRL+C to quit[0m
+2026-12-14 21:33:42,695 - INFO -  * Restarting with stat
+2026-12-14 21:33:45,550 - WARNING -  * Debugger is active!
+2026-12-14 21:33:45,551 - INFO -  * Debugger PIN: 122-580-580
+2026-12-14 21:33:45,619 - INFO - 127.0.0.1 - - [14/Dec/2026 21:33:45] "[36mGET / HTTP/1.1[0m" 304 -
+2026-12-14 21:33:45,670 - INFO - 127.0.0.1 - - [14/Dec/2026 21:33:45] "[36mGET /css/styles.css HTTP/1.1[0m" 304 -
+2026-12-14 21:33:45,685 - INFO - 127.0.0.1 - - [14/Dec/2026 21:33:45] "[36mGET /js/demo_data.js HTTP/1.1[0m" 304 -
+2026-12-14 21:33:45,689 - INFO - 127.0.0.1 - - [14/Dec/2026 21:33:45] "[36mGET /js/api.js HTTP/1.1[0m" 304 -
+2026-12-14 21:33:45,691 - INFO - 127.0.0.1 - - [14/Dec/2026 21:33:45] "GET /js/app.js HTTP/1.1" 200 -
+2026-12-14 21:33:46,021 - INFO - 127.0.0.1 - - [14/Dec/2026 21:33:46] "[36mGET / HTTP/1.1[0m" 304 -
+2026-12-14 21:33:46,063 - INFO - 127.0.0.1 - - [14/Dec/2026 21:33:46] "GET /outlet/public-list HTTP/1.1" 200 -
+2026-12-14 21:34:08,345 - INFO - New user registered: hetb2807 for outlet: None
+2026-12-14 21:34:08,346 - INFO - 127.0.0.1 - - [14/Dec/2026 21:34:08] "POST /auth/register HTTP/1.1" 200 -
+2026-12-14 21:34:08,750 - INFO - User logged in: hetb2807 (Outlet: All Outlets)
+2026-12-14 21:34:08,751 - INFO - 127.0.0.1 - - [14/Dec/2026 21:34:08] "POST /auth/login HTTP/1.1" 200 -
+2026-12-14 21:34:08,782 - INFO - 127.0.0.1 - - [14/Dec/2026 21:34:08] "GET /customer/all HTTP/1.1" 200 -
+2026-12-14 21:34:08,784 - INFO - 127.0.0.1 - - [14/Dec/2026 21:34:08] "GET /outlet/all HTTP/1.1" 200 -
+2026-12-14 21:34:08,790 - INFO - 127.0.0.1 - - [14/Dec/2026 21:34:08] "GET /medicine/all HTTP/1.1" 200 -
+2026-12-14 21:34:08,803 - INFO - 127.0.0.1 - - [14/Dec/2026 21:34:08] "GET /sales/all HTTP/1.1" 200 -
+2026-12-14 21:34:08,803 - INFO - 127.0.0.1 - - [14/Dec/2026 21:34:08] "GET /batch/all HTTP/1.1" 200 -
+2026-12-14 21:34:08,862 - INFO - 127.0.0.1 - - [14/Dec/2026 21:34:08] "GET /report/revenue HTTP/1.1" 200 -
+2026-12-14 21:34:08,944 - INFO - 127.0.0.1 - - [14/Dec/2026 21:34:08] "GET /report/profit HTTP/1.1" 200 -
+2026-12-14 21:34:08,986 - INFO - 127.0.0.1 - - [14/Dec/2026 21:34:08] "GET /report/fast-moving HTTP/1.1" 200 -
+2026-12-14 21:34:08,992 - INFO - 127.0.0.1 - - [14/Dec/2026 21:34:08] "GET /ai/replenishment HTTP/1.1" 200 -
+2026-12-14 21:36:07,335 - INFO - 127.0.0.1 - - [14/Dec/2026 21:36:07] "POST /medicine/add HTTP/1.1" 200 -
+2026-12-14 21:36:07,368 - INFO - 127.0.0.1 - - [14/Dec/2026 21:36:07] "GET /outlet/all HTTP/1.1" 200 -
+2026-12-14 21:36:07,388 - INFO - 127.0.0.1 - - [14/Dec/2026 21:36:07] "GET /medicine/all HTTP/1.1" 200 -
+2026-12-14 21:36:07,395 - INFO - 127.0.0.1 - - [14/Dec/2026 21:36:07] "GET /customer/all HTTP/1.1" 200 -
+2026-12-14 21:36:07,396 - INFO - 127.0.0.1 - - [14/Dec/2026 21:36:07] "GET /batch/all HTTP/1.1" 200 -
+2026-12-14 21:36:07,397 - INFO - 127.0.0.1 - - [14/Dec/2026 21:36:07] "GET /sales/all HTTP/1.1" 200 -
+2026-12-14 21:36:40,594 - INFO - 127.0.0.1 - - [14/Dec/2026 21:36:40] "POST /medicine/add HTTP/1.1" 200 -
+2026-12-14 21:36:40,615 - INFO - 127.0.0.1 - - [14/Dec/2026 21:36:40] "GET /outlet/all HTTP/1.1" 200 -
+2026-12-14 21:36:40,633 - INFO - 127.0.0.1 - - [14/Dec/2026 21:36:40] "GET /batch/all HTTP/1.1" 200 -
+2026-12-14 21:36:40,637 - INFO - 127.0.0.1 - - [14/Dec/2026 21:36:40] "GET /sales/all HTTP/1.1" 200 -
+2026-12-14 21:36:40,642 - INFO - 127.0.0.1 - - [14/Dec/2026 21:36:40] "GET /customer/all HTTP/1.1" 200 -
+2026-12-14 21:36:40,645 - INFO - 127.0.0.1 - - [14/Dec/2026 21:36:40] "GET /medicine/all HTTP/1.1" 200 -
+2026-12-14 21:37:16,821 - INFO - 127.0.0.1 - - [14/Dec/2026 21:37:16] "POST /medicine/add HTTP/1.1" 200 -
+2026-12-14 21:37:16,854 - INFO - 127.0.0.1 - - [14/Dec/2026 21:37:16] "GET /outlet/all HTTP/1.1" 200 -
+2026-12-14 21:37:16,857 - INFO - 127.0.0.1 - - [14/Dec/2026 21:37:16] "GET /batch/all HTTP/1.1" 200 -
+2026-12-14 21:37:16,860 - INFO - 127.0.0.1 - - [14/Dec/2026 21:37:16] "GET /medicine/all HTTP/1.1" 200 -
+2026-12-14 21:37:16,871 - INFO - 127.0.0.1 - - [14/Dec/2026 21:37:16] "GET /customer/all HTTP/1.1" 200 -
+2026-12-14 21:37:16,877 - INFO - 127.0.0.1 - - [14/Dec/2026 21:37:16] "GET /sales/all HTTP/1.1" 200 -
+2026-12-14 21:37:54,141 - INFO - 127.0.0.1 - - [14/Dec/2026 21:37:54] "POST /medicine/add HTTP/1.1" 200 -
+2026-12-14 21:37:54,182 - INFO - 127.0.0.1 - - [14/Dec/2026 21:37:54] "GET /medicine/all HTTP/1.1" 200 -
+2026-12-14 21:37:54,188 - INFO - 127.0.0.1 - - [14/Dec/2026 21:37:54] "GET /batch/all HTTP/1.1" 200 -
+2026-12-14 21:37:54,197 - INFO - 127.0.0.1 - - [14/Dec/2026 21:37:54] "GET /sales/all HTTP/1.1" 200 -
+2026-12-14 21:37:54,198 - INFO - 127.0.0.1 - - [14/Dec/2026 21:37:54] "GET /customer/all HTTP/1.1" 200 -
+2026-12-14 21:37:54,199 - INFO - 127.0.0.1 - - [14/Dec/2026 21:37:54] "GET /outlet/all HTTP/1.1" 200 -
+2026-12-14 21:38:32,231 - INFO - 127.0.0.1 - - [14/Dec/2026 21:38:32] "POST /medicine/add HTTP/1.1" 200 -
+2026-12-14 21:38:32,280 - INFO - 127.0.0.1 - - [14/Dec/2026 21:38:32] "GET /outlet/all HTTP/1.1" 200 -
+2026-12-14 21:38:32,281 - INFO - 127.0.0.1 - - [14/Dec/2026 21:38:32] "GET /medicine/all HTTP/1.1" 200 -
+2026-12-14 21:38:32,284 - INFO - 127.0.0.1 - - [14/Dec/2026 21:38:32] "GET /batch/all HTTP/1.1" 200 -
+2026-12-14 21:38:32,289 - INFO - 127.0.0.1 - - [14/Dec/2026 21:38:32] "GET /customer/all HTTP/1.1" 200 -
+2026-12-14 21:38:32,290 - INFO - 127.0.0.1 - - [14/Dec/2026 21:38:32] "GET /sales/all HTTP/1.1" 200 -
+2026-12-14 21:39:13,477 - INFO - 127.0.0.1 - - [14/Dec/2026 21:39:13] "POST /medicine/add HTTP/1.1" 200 -
+2026-12-14 21:39:13,501 - INFO - 127.0.0.1 - - [14/Dec/2026 21:39:13] "GET /outlet/all HTTP/1.1" 200 -
+2026-12-14 21:39:13,523 - INFO - 127.0.0.1 - - [14/Dec/2026 21:39:13] "GET /medicine/all HTTP/1.1" 200 -
+2026-12-14 21:39:13,524 - INFO - 127.0.0.1 - - [14/Dec/2026 21:39:13] "GET /batch/all HTTP/1.1" 200 -
+2026-12-14 21:39:13,532 - INFO - 127.0.0.1 - - [14/Dec/2026 21:39:13] "GET /customer/all HTTP/1.1" 200 -
+2026-12-14 21:39:13,537 - INFO - 127.0.0.1 - - [14/Dec/2026 21:39:13] "GET /sales/all HTTP/1.1" 200 -
+2026-12-14 21:39:56,045 - INFO - 127.0.0.1 - - [14/Dec/2026 21:39:56] "POST /medicine/add HTTP/1.1" 200 -
+2026-12-14 21:39:56,065 - INFO - 127.0.0.1 - - [14/Dec/2026 21:39:56] "GET /outlet/all HTTP/1.1" 200 -
+2026-12-14 21:39:56,090 - INFO - 127.0.0.1 - - [14/Dec/2026 21:39:56] "GET /customer/all HTTP/1.1" 200 -
+2026-12-14 21:39:56,091 - INFO - 127.0.0.1 - - [14/Dec/2026 21:39:56] "GET /sales/all HTTP/1.1" 200 -
+2026-12-14 21:39:56,095 - INFO - 127.0.0.1 - - [14/Dec/2026 21:39:56] "GET /medicine/all HTTP/1.1" 200 -
+2026-12-14 21:39:56,093 - INFO - 127.0.0.1 - - [14/Dec/2026 21:39:56] "GET /batch/all HTTP/1.1" 200 -
+2026-12-14 21:40:31,176 - INFO - 127.0.0.1 - - [14/Dec/2026 21:40:31] "POST /medicine/add HTTP/1.1" 200 -
+2026-12-14 21:40:31,196 - INFO - 127.0.0.1 - - [14/Dec/2026 21:40:31] "GET /medicine/all HTTP/1.1" 200 -
+2026-12-14 21:40:31,197 - INFO - 127.0.0.1 - - [14/Dec/2026 21:40:31] "GET /outlet/all HTTP/1.1" 200 -
+2026-12-14 21:40:31,199 - INFO - 127.0.0.1 - - [14/Dec/2026 21:40:31] "GET /batch/all HTTP/1.1" 200 -
+2026-12-14 21:40:31,217 - INFO - 127.0.0.1 - - [14/Dec/2026 21:40:31] "GET /sales/all HTTP/1.1" 200 -
+2026-12-14 21:40:31,219 - INFO - 127.0.0.1 - - [14/Dec/2026 21:40:31] "GET /customer/all HTTP/1.1" 200 -
+2026-12-14 21:41:55,880 - INFO - 127.0.0.1 - - [14/Dec/2026 21:41:55] "GET /report/outlet-performance HTTP/1.1" 200 -
+2026-12-14 21:41:55,892 - INFO - 127.0.0.1 - - [14/Dec/2026 21:41:55] "GET /report/top-medicines HTTP/1.1" 200 -
+2026-12-14 21:42:03,216 - INFO - 127.0.0.1 - - [14/Dec/2026 21:42:03] "GET /ai/replenishment HTTP/1.1" 200 -
+2026-12-14 22:25:20,478 - INFO - [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5000
+ * Running on http://10.170.247.147:5000
+2026-12-14 22:25:20,478 - INFO - [33mPress CTRL+C to quit[0m
+2026-12-14 22:25:20,479 - INFO -  * Restarting with stat
+2026-12-14 22:25:27,489 - WARNING -  * Debugger is active!
+2026-12-14 22:25:27,489 - INFO -  * Debugger PIN: 122-580-580
+2026-12-14 22:25:43,934 - INFO - 127.0.0.1 - - [14/Dec/2026 22:25:43] "GET / HTTP/1.1" 200 -
+2026-12-14 22:25:44,682 - INFO - 127.0.0.1 - - [14/Dec/2026 22:25:44] "GET /css/styles.css HTTP/1.1" 200 -
+2026-12-14 22:25:44,685 - INFO - 127.0.0.1 - - [14/Dec/2026 22:25:44] "GET /js/api.js HTTP/1.1" 200 -
+2026-12-14 22:25:44,685 - INFO - 127.0.0.1 - - [14/Dec/2026 22:25:44] "GET /js/demo_data.js HTTP/1.1" 200 -
+2026-12-14 22:25:44,845 - INFO - 127.0.0.1 - - [14/Dec/2026 22:25:44] "GET /js/app.js HTTP/1.1" 200 -
+2026-12-14 22:25:46,014 - INFO - 127.0.0.1 - - [14/Dec/2026 22:25:46] "[36mGET / HTTP/1.1[0m" 304 -
+2026-12-14 22:25:46,399 - INFO - 127.0.0.1 - - [14/Dec/2026 22:25:46] "GET /medicine/all HTTP/1.1" 200 -
+2026-12-14 22:25:46,407 - INFO - 127.0.0.1 - - [14/Dec/2026 22:25:46] "GET /sales/all HTTP/1.1" 200 -
+2026-12-14 22:25:46,433 - INFO - 127.0.0.1 - - [14/Dec/2026 22:25:46] "GET /customer/all HTTP/1.1" 200 -
+2026-12-14 22:25:46,444 - INFO - 127.0.0.1 - - [14/Dec/2026 22:25:46] "GET /batch/all HTTP/1.1" 200 -
+2026-12-14 22:25:46,595 - INFO - 127.0.0.1 - - [14/Dec/2026 22:25:46] "GET /outlet/all HTTP/1.1" 200 -
+2026-12-14 22:25:50,250 - INFO - 127.0.0.1 - - [14/Dec/2026 22:25:50] "GET /outlet/public-list HTTP/1.1" 200 -
+2026-12-14 22:25:50,288 - INFO - 127.0.0.1 - - [14/Dec/2026 22:25:50] "GET /report/revenue HTTP/1.1" 200 -
+2026-12-14 22:25:50,322 - INFO - 127.0.0.1 - - [14/Dec/2026 22:25:50] "GET /report/profit HTTP/1.1" 200 -
+2026-12-14 22:25:50,393 - INFO - 127.0.0.1 - - [14/Dec/2026 22:25:50] "GET /report/fast-moving HTTP/1.1" 200 -
+2026-12-14 22:25:50,616 - INFO - 127.0.0.1 - - [14/Dec/2026 22:25:50] "GET /ai/replenishment HTTP/1.1" 200 -
+2026-12-14 22:26:51,794 - INFO - 127.0.0.1 - - [14/Dec/2026 22:26:51] "[31m[1mPOST /auth/register HTTP/1.1[0m" 400 -
+2026-12-14 22:27:06,402 - INFO - New user registered: hetb2811 for outlet: 1
+2026-12-14 22:27:06,403 - INFO - 127.0.0.1 - - [14/Dec/2026 22:27:06] "POST /auth/register HTTP/1.1" 200 -
+2026-12-14 22:27:07,034 - INFO - User logged in: hetb2811 (Outlet: Store A - Main Pharmacy)
+2026-12-14 22:27:07,035 - INFO - 127.0.0.1 - - [14/Dec/2026 22:27:07] "POST /auth/login HTTP/1.1" 200 -
+2026-12-14 22:27:07,060 - INFO - 127.0.0.1 - - [14/Dec/2026 22:27:07] "GET /outlet/all HTTP/1.1" 200 -
+2026-12-14 22:27:07,080 - INFO - 127.0.0.1 - - [14/Dec/2026 22:27:07] "GET /customer/all HTTP/1.1" 200 -
+2026-12-14 22:27:07,091 - INFO - 127.0.0.1 - - [14/Dec/2026 22:27:07] "GET /sales/all HTTP/1.1" 200 -
+2026-12-14 22:27:07,099 - INFO - 127.0.0.1 - - [14/Dec/2026 22:27:07] "GET /batch/all HTTP/1.1" 200 -
+2026-12-14 22:27:07,104 - INFO - 127.0.0.1 - - [14/Dec/2026 22:27:07] "GET /medicine/all HTTP/1.1" 200 -
+2026-12-14 22:27:15,117 - INFO - 127.0.0.1 - - [14/Dec/2026 22:27:15] "GET /report/revenue?outlet_id=1 HTTP/1.1" 200 -
+2026-12-14 22:27:15,145 - INFO - 127.0.0.1 - - [14/Dec/2026 22:27:15] "GET /report/profit?outlet_id=1 HTTP/1.1" 200 -
+2026-12-14 22:27:15,160 - INFO - 127.0.0.1 - - [14/Dec/2026 22:27:15] "[31m[1mGET /ai/replenishment HTTP/1.1[0m" 403 -
+2026-12-14 22:27:15,168 - INFO - 127.0.0.1 - - [14/Dec/2026 22:27:15] "GET /report/fast-moving?outlet_id=1 HTTP/1.1" 200 -
+2026-12-14 22:27:36,356 - INFO - 127.0.0.1 - - [14/Dec/2026 22:27:36] "GET /report/revenue?outlet_id=1 HTTP/1.1" 200 -
+2026-12-14 22:27:36,371 - INFO - 127.0.0.1 - - [14/Dec/2026 22:27:36] "GET /report/profit?outlet_id=1 HTTP/1.1" 200 -
+2026-12-14 22:27:36,402 - INFO - 127.0.0.1 - - [14/Dec/2026 22:27:36] "GET /report/fast-moving?outlet_id=1 HTTP/1.1" 200 -
+2026-12-14 22:27:36,405 - INFO - 127.0.0.1 - - [14/Dec/2026 22:27:36] "[31m[1mGET /ai/replenishment HTTP/1.1[0m" 403 -
+2026-12-14 22:27:58,120 - INFO - 127.0.0.1 - - [14/Dec/2026 22:27:58] "GET /report/outlet-performance?outlet_id=1 HTTP/1.1" 200 -
+2026-12-14 22:27:58,131 - INFO - 127.0.0.1 - - [14/Dec/2026 22:27:58] "GET /report/top-medicines?outlet_id=1 HTTP/1.1" 200 -
+2026-12-14 22:28:01,084 - INFO - 127.0.0.1 - - [14/Dec/2026 22:28:01] "[31m[1mGET /ai/replenishment HTTP/1.1[0m" 403 -
+2026-12-14 22:28:33,507 - INFO - 127.0.0.1 - - [14/Dec/2026 22:28:33] "POST /ai/chat HTTP/1.1" 200 -
+2026-12-14 22:28:41,747 - INFO - 127.0.0.1 - - [14/Dec/2026 22:28:41] "POST /ai/chat HTTP/1.1" 200 -
+2026-12-14 22:28:44,160 - INFO - 127.0.0.1 - - [14/Dec/2026 22:28:44] "GET /report/outlet-performance?outlet_id=1 HTTP/1.1" 200 -
+2026-12-14 22:28:44,176 - INFO - 127.0.0.1 - - [14/Dec/2026 22:28:44] "GET /report/top-medicines?outlet_id=1 HTTP/1.1" 200 -
+2026-12-14 22:28:48,109 - INFO - 127.0.0.1 - - [14/Dec/2026 22:28:48] "GET /report/revenue?outlet_id=1 HTTP/1.1" 200 -
+2026-12-14 22:28:48,118 - INFO - 127.0.0.1 - - [14/Dec/2026 22:28:48] "GET /report/profit?outlet_id=1 HTTP/1.1" 200 -
+2026-12-14 22:28:48,130 - INFO - 127.0.0.1 - - [14/Dec/2026 22:28:48] "[31m[1mGET /ai/replenishment HTTP/1.1[0m" 403 -
+2026-12-14 22:28:48,132 - INFO - 127.0.0.1 - - [14/Dec/2026 22:28:48] "GET /report/fast-moving?outlet_id=1 HTTP/1.1" 200 -
+2026-12-14 22:29:26,472 - INFO - 127.0.0.1 - - [14/Dec/2026 22:29:26] "GET /report/revenue?outlet_id=1 HTTP/1.1" 200 -
+2026-12-14 22:29:26,498 - INFO - 127.0.0.1 - - [14/Dec/2026 22:29:26] "GET /report/profit?outlet_id=1 HTTP/1.1" 200 -
+2026-12-14 22:29:26,529 - INFO - 127.0.0.1 - - [14/Dec/2026 22:29:26] "GET /report/fast-moving?outlet_id=1 HTTP/1.1" 200 -
+2026-12-14 22:29:26,532 - INFO - 127.0.0.1 - - [14/Dec/2026 22:29:26] "[31m[1mGET /ai/replenishment HTTP/1.1[0m" 403 -
+2026-12-14 22:29:30,486 - INFO - 127.0.0.1 - - [14/Dec/2026 22:29:30] "GET /report/outlet-performance?outlet_id=1 HTTP/1.1" 200 -
+2026-12-14 22:29:30,505 - INFO - 127.0.0.1 - - [14/Dec/2026 22:29:30] "GET /report/top-medicines?outlet_id=1 HTTP/1.1" 200 -
+2026-12-14 22:29:31,538 - INFO - 127.0.0.1 - - [14/Dec/2026 22:29:31] "[31m[1mGET /ai/replenishment HTTP/1.1[0m" 403 -
+2026-12-14 22:29:37,271 - INFO - 127.0.0.1 - - [14/Dec/2026 22:29:37] "[31m[1mGET /ai/predict/1 HTTP/1.1[0m" 403 -
+2026-12-14 22:29:47,710 - INFO - 127.0.0.1 - - [14/Dec/2026 22:29:47] "[31m[1mGET /ai/anomalies HTTP/1.1[0m" 403 -
+2026-12-14 22:29:56,232 - INFO - 127.0.0.1 - - [14/Dec/2026 22:29:56] "POST /ai/chat HTTP/1.1" 200 -
+2026-12-14 22:30:06,855 - INFO - 127.0.0.1 - - [14/Dec/2026 22:30:06] "GET /report/revenue?outlet_id=1 HTTP/1.1" 200 -
+2026-12-14 22:30:06,872 - INFO - 127.0.0.1 - - [14/Dec/2026 22:30:06] "GET /report/profit?outlet_id=1 HTTP/1.1" 200 -
+2026-12-14 22:30:06,886 - INFO - 127.0.0.1 - - [14/Dec/2026 22:30:06] "[31m[1mGET /ai/replenishment HTTP/1.1[0m" 403 -
+2026-12-14 22:30:06,892 - INFO - 127.0.0.1 - - [14/Dec/2026 22:30:06] "GET /report/fast-moving?outlet_id=1 HTTP/1.1" 200 -
+2026-12-14 22:30:28,745 - INFO - 127.0.0.1 - - [14/Dec/2026 22:30:28] "[31m[1mGET /ai/replenishment HTTP/1.1[0m" 403 -
+2026-12-14 22:30:32,748 - INFO - 127.0.0.1 - - [14/Dec/2026 22:30:32] "GET /report/revenue?outlet_id=1 HTTP/1.1" 200 -
+2026-12-14 22:30:32,761 - INFO - 127.0.0.1 - - [14/Dec/2026 22:30:32] "GET /report/profit?outlet_id=1 HTTP/1.1" 200 -
+2026-12-14 22:30:32,782 - INFO - 127.0.0.1 - - [14/Dec/2026 22:30:32] "[31m[1mGET /ai/replenishment HTTP/1.1[0m" 403 -
+2026-12-14 22:30:32,784 - INFO - 127.0.0.1 - - [14/Dec/2026 22:30:32] "GET /report/fast-moving?outlet_id=1 HTTP/1.1" 200 -
+2026-12-14 22:31:13,511 - INFO - 127.0.0.1 - - [14/Dec/2026 22:31:13] "[31m[1mPOST /batch/add HTTP/1.1[0m" 403 -
+2026-12-14 22:31:56,278 - INFO - 127.0.0.1 - - [14/Dec/2026 22:31:56] "[31m[1mPOST /auth/register HTTP/1.1[0m" 400 -
+2026-12-14 22:34:25,350 - INFO - 127.0.0.1 - - [14/Dec/2026 22:34:25] "GET /business/profile HTTP/1.1" 200 -
+2026-12-14 23:00:05,429 - INFO -  * Detected change in '/home/hb/Desktop/MEDS-main2/backend/services/inventory_service/models/medicine.py', reloading
+2026-12-14 23:00:06,134 - INFO -  * Restarting with stat
+2026-12-14 23:00:09,590 - WARNING -  * Debugger is active!
+2026-12-14 23:00:09,591 - INFO -  * Debugger PIN: 122-580-580
+2026-12-14 23:00:53,129 - INFO -  * Detected change in '/home/hb/Desktop/MEDS-main2/backend/app.py', reloading
+2026-12-14 23:00:53,769 - INFO -  * Restarting with stat
+2026-12-14 23:00:59,673 - WARNING -  * Debugger is active!
+2026-12-14 23:00:59,675 - INFO -  * Debugger PIN: 122-580-580
+2026-12-14 23:02:17,127 - INFO -  * Detected change in '/home/hb/Desktop/MEDS-main2/backend/services/inventory_service/routes/product_route.py', reloading
+2026-12-14 23:02:17,879 - INFO -  * Restarting with stat
+2026-12-14 23:02:21,251 - WARNING -  * Debugger is active!
+2026-12-14 23:02:21,252 - INFO -  * Debugger PIN: 122-580-580
+2026-12-14 23:03:04,052 - INFO -  * Detected change in '/home/hb/Desktop/MEDS-main2/backend/core/migrations/product_fields.py', reloading
+2026-12-14 23:03:04,509 - INFO -  * Restarting with stat
+2026-12-14 23:03:09,398 - WARNING -  * Debugger is active!
+2026-12-14 23:03:09,398 - INFO -  * Debugger PIN: 122-580-580
+2026-12-14 23:03:32,780 - INFO -  * Detected change in '/home/hb/Desktop/MEDS-main2/backend/core/models/product.py', reloading
+2026-12-14 23:03:33,270 - INFO -  * Restarting with stat
+2026-12-14 23:03:36,487 - WARNING -  * Debugger is active!
+2026-12-14 23:03:36,488 - INFO -  * Debugger PIN: 122-580-580
+2026-12-14 23:06:09,706 - INFO - [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5000
+ * Running on http://10.170.247.147:5000
+2026-12-14 23:06:09,706 - INFO - [33mPress CTRL+C to quit[0m
+2026-12-14 23:06:09,707 - INFO -  * Restarting with stat
+2026-12-14 23:06:12,132 - WARNING -  * Debugger is active!
+2026-12-14 23:06:12,132 - INFO -  * Debugger PIN: 122-580-580
+2026-12-14 23:06:15,345 - INFO - 127.0.0.1 - - [14/Dec/2026 23:06:15] "[36mGET / HTTP/1.1[0m" 304 -
+2026-12-14 23:06:15,470 - INFO - 127.0.0.1 - - [14/Dec/2026 23:06:15] "[36mGET /js/api.js HTTP/1.1[0m" 304 -
+2026-12-14 23:06:15,471 - INFO - 127.0.0.1 - - [14/Dec/2026 23:06:15] "[36mGET /css/styles.css HTTP/1.1[0m" 304 -
+2026-12-14 23:06:15,476 - INFO - 127.0.0.1 - - [14/Dec/2026 23:06:15] "[36mGET /js/demo_data.js HTTP/1.1[0m" 304 -
+2026-12-14 23:06:15,478 - INFO - 127.0.0.1 - - [14/Dec/2026 23:06:15] "[36mGET /js/app.js HTTP/1.1[0m" 304 -
+2026-12-14 23:06:16,414 - INFO - 127.0.0.1 - - [14/Dec/2026 23:06:16] "[36mGET / HTTP/1.1[0m" 304 -
+2026-12-14 23:06:16,464 - INFO - 127.0.0.1 - - [14/Dec/2026 23:06:16] "GET /outlet/public-list HTTP/1.1" 200 -
+2026-12-14 23:06:16,796 - INFO - 127.0.0.1 - - [14/Dec/2026 23:06:16] "[36mGET / HTTP/1.1[0m" 304 -
+2026-12-14 23:06:16,850 - INFO - 127.0.0.1 - - [14/Dec/2026 23:06:16] "[36mGET /css/styles.css HTTP/1.1[0m" 304 -
+2026-12-14 23:06:16,854 - INFO - 127.0.0.1 - - [14/Dec/2026 23:06:16] "[36mGET /js/api.js HTTP/1.1[0m" 304 -
+2026-12-14 23:06:16,857 - INFO - 127.0.0.1 - - [14/Dec/2026 23:06:16] "[36mGET /js/demo_data.js HTTP/1.1[0m" 304 -
+2026-12-14 23:06:16,860 - INFO - 127.0.0.1 - - [14/Dec/2026 23:06:16] "[36mGET /js/app.js HTTP/1.1[0m" 304 -
+2026-12-14 23:06:17,238 - INFO - 127.0.0.1 - - [14/Dec/2026 23:06:17] "[36mGET / HTTP/1.1[0m" 304 -
+2026-12-14 23:06:17,272 - INFO - 127.0.0.1 - - [14/Dec/2026 23:06:17] "GET /outlet/public-list HTTP/1.1" 200 -
+2026-12-14 23:06:49,476 - INFO - 127.0.0.1 - - [14/Dec/2026 23:06:49] "GET /business/profile HTTP/1.1" 200 -
+2026-12-14 23:07:03,444 - INFO - User logged in: hetb2807 (Outlet: All Outlets)
+2026-12-14 23:07:03,445 - INFO - 127.0.0.1 - - [14/Dec/2026 23:07:03] "POST /auth/login HTTP/1.1" 200 -
+2026-12-14 23:07:03,492 - INFO - 127.0.0.1 - - [14/Dec/2026 23:07:03] "GET /customer/all HTTP/1.1" 200 -
+2026-12-14 23:07:03,494 - INFO - 127.0.0.1 - - [14/Dec/2026 23:07:03] "GET /outlet/all HTTP/1.1" 200 -
+2026-12-14 23:07:03,494 - INFO - 127.0.0.1 - - [14/Dec/2026 23:07:03] "GET /sales/all HTTP/1.1" 200 -
+2026-12-14 23:07:03,496 - INFO - 127.0.0.1 - - [14/Dec/2026 23:07:03] "GET /medicine/all HTTP/1.1" 200 -
+2026-12-14 23:07:03,497 - INFO - 127.0.0.1 - - [14/Dec/2026 23:07:03] "GET /batch/all HTTP/1.1" 200 -
+2026-12-14 23:07:03,549 - INFO - 127.0.0.1 - - [14/Dec/2026 23:07:03] "GET /report/revenue HTTP/1.1" 200 -
+2026-12-14 23:07:03,562 - INFO - 127.0.0.1 - - [14/Dec/2026 23:07:03] "GET /report/profit HTTP/1.1" 200 -
+2026-12-14 23:07:03,598 - INFO - 127.0.0.1 - - [14/Dec/2026 23:07:03] "GET /report/fast-moving HTTP/1.1" 200 -
+2026-12-14 23:07:03,673 - INFO - 127.0.0.1 - - [14/Dec/2026 23:07:03] "GET /ai/replenishment HTTP/1.1" 200 -
+2026-12-14 23:07:33,346 - INFO - 127.0.0.1 - - [14/Dec/2026 23:07:33] "GET /report/outlet-performance HTTP/1.1" 200 -
+2026-12-14 23:07:33,358 - INFO - 127.0.0.1 - - [14/Dec/2026 23:07:33] "GET /report/top-medicines HTTP/1.1" 200 -
+2026-12-14 23:11:10,914 - INFO - 127.0.0.1 - - [14/Dec/2026 23:11:10] "[31m[1mGET /products/all HTTP/1.1[0m" 401 -
+2026-12-14 23:12:06,188 - INFO - 127.0.0.1 - - [14/Dec/2026 23:12:06] "[33mGET /GET%20/medicine/all HTTP/1.1[0m" 404 -
+2026-12-14 23:12:27,559 - INFO - 127.0.0.1 - - [14/Dec/2026 23:12:27] "[33mGET /GET%20/medicine/all HTTP/1.1[0m" 404 -
+2026-12-14 23:13:59,679 - INFO - 127.0.0.1 - - [14/Dec/2026 23:13:59] "[31m[1mGET /medicine/all HTTP/1.1[0m" 401 -
+2026-12-14 23:15:06,420 - INFO - 127.0.0.1 - - [14/Dec/2026 23:15:06] "GET /report/revenue HTTP/1.1" 200 -
+2026-12-14 23:15:06,480 - INFO - 127.0.0.1 - - [14/Dec/2026 23:15:06] "GET /report/profit HTTP/1.1" 200 -
+2026-12-14 23:15:06,498 - INFO - 127.0.0.1 - - [14/Dec/2026 23:15:06] "GET /report/fast-moving HTTP/1.1" 200 -
+2026-12-14 23:15:06,605 - INFO - 127.0.0.1 - - [14/Dec/2026 23:15:06] "GET /ai/replenishment HTTP/1.1" 200 -
+2026-12-14 23:15:20,052 - INFO - 127.0.0.1 - - [14/Dec/2026 23:15:20] "[33mGET /.well-known/appspecific/com.chrome.devtools.json HTTP/1.1[0m" 404 -
+2026-12-14 23:15:20,252 - INFO - 127.0.0.1 - - [14/Dec/2026 23:15:20] "[36mGET /css/styles.css HTTP/1.1[0m" 304 -
+2026-12-14 23:25:50,395 - INFO - 127.0.0.1 - - [14/Dec/2026 23:25:50] "[31m[1mPOST /login HTTP/1.1[0m" 405 -
+2026-12-14 23:27:03,898 - INFO - 127.0.0.1 - - [14/Dec/2026 23:27:03] "[31m[1mPOST /login HTTP/1.1[0m" 405 -
+2026-12-14 23:27:18,736 - INFO - 127.0.0.1 - - [14/Dec/2026 23:27:18] "[31m[1mPOST /login HTTP/1.1[0m" 405 -
+2026-12-14 23:27:32,783 - INFO - 127.0.0.1 - - [14/Dec/2026 23:27:32] "[31m[1mPOST /login HTTP/1.1[0m" 405 -
+2026-12-14 23:28:34,888 - INFO - 127.0.0.1 - - [14/Dec/2026 23:28:34] "[31m[1mPOST /login HTTP/1.1[0m" 405 -
+2026-12-14 23:29:03,170 - INFO - 127.0.0.1 - - [14/Dec/2026 23:29:03] "[31m[1mPOST /login HTTP/1.1[0m" 405 -
+2026-12-14 23:33:35,858 - INFO - 127.0.0.1 - - [14/Dec/2026 23:33:35] "[31m[1mPOST /login HTTP/1.1[0m" 405 -
+2026-12-14 23:35:24,490 - INFO - User logged in: hetb2807 (Outlet: All Outlets)
+2026-12-14 23:35:24,491 - INFO - 127.0.0.1 - - [14/Dec/2026 23:35:24] "POST /auth/login HTTP/1.1" 200 -
+2026-12-14 23:36:20,234 - INFO - User logged in: hetb2807 (Outlet: All Outlets)
+2026-12-14 23:36:20,235 - INFO - 127.0.0.1 - - [14/Dec/2026 23:36:20] "POST /auth/login HTTP/1.1" 200 -
+2026-12-14 23:37:22,412 - INFO - 127.0.0.1 - - [14/Dec/2026 23:37:22] "[31m[1mGET /medicine/all HTTP/1.1[0m" 401 -
+2026-12-14 23:38:12,039 - INFO - 127.0.0.1 - - [14/Dec/2026 23:38:12] "GET /medicine/all HTTP/1.1" 200 -
+2026-12-14 23:39:51,646 - INFO - 127.0.0.1 - - [14/Dec/2026 23:39:51] "[35m[1mPOST /products/add HTTP/1.1[0m" 201 -
+2026-12-14 23:40:55,854 - INFO - 127.0.0.1 - - [14/Dec/2026 23:40:55] "GET /products/all HTTP/1.1" 200 -
+2026-12-14 23:47:50,502 - INFO -  * Detected change in '/home/hb/Desktop/MEDS-main2/backend/services/inventory_service/models/outlet.py', reloading
+2026-12-14 23:47:51,595 - INFO -  * Restarting with stat
+2026-12-14 23:48:12,038 - WARNING -  * Debugger is active!
+2026-12-14 23:48:12,039 - INFO -  * Debugger PIN: 122-580-580
+2026-12-14 23:53:50,241 - INFO -  * Detected change in '/home/hb/Desktop/MEDS-main2/backend/app.py', reloading
+2026-12-14 23:53:59,422 - INFO -  * Restarting with stat
+2026-12-14 23:54:59,927 - WARNING -  * Debugger is active!
+2026-12-14 23:54:59,930 - INFO -  * Debugger PIN: 122-580-580
+2026-12-14 23:55:01,218 - INFO -  * Detected change in '/home/hb/Desktop/MEDS-main2/backend/services/inventory_service/routes/product_route.py', reloading
+2026-12-14 23:55:01,651 - INFO -  * Restarting with stat
+2026-12-14 23:55:05,105 - WARNING -  * Debugger is active!
+2026-12-14 23:55:05,107 - INFO -  * Debugger PIN: 122-580-580
+2026-12-14 23:55:12,728 - INFO -  * Detected change in '/home/hb/Desktop/MEDS-main2/backend/services/inventory_service/routes/outlet_route.py', reloading
+2026-12-14 23:55:13,801 - INFO -  * Restarting with stat
+2026-12-14 23:55:20,068 - WARNING -  * Debugger is active!
+2026-12-14 23:55:20,069 - INFO -  * Debugger PIN: 122-580-580
+2026-12-14 23:57:58,770 - INFO - [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5000
+ * Running on http://10.170.247.147:5000
+2026-12-14 23:57:58,770 - INFO - [33mPress CTRL+C to quit[0m
+2026-12-14 23:57:58,771 - INFO -  * Restarting with stat
+2026-12-14 23:58:01,152 - WARNING -  * Debugger is active!
+2026-12-14 23:58:01,152 - INFO -  * Debugger PIN: 122-580-580

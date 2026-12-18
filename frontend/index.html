@@ -582,6 +582,13 @@
                   Hello! I am your <strong>AI-BOS Assistant</strong>. Ask me questions about your revenue, sales count, top medicines, stock levels, or expiring batches!
                 </div>
               </div>
+              <div class="chat-suggestion-area">
+                <div class="chat-suggestion-header">
+                  <span>Try asking</span>
+                  <button type="button" class="btn btn-icon btn-sm" onclick="renderChatSuggestions()" title="Show other questions">↻</button>
+                </div>
+                <div id="chatSuggestions" class="chat-suggestions"></div>
+              </div>
               <form id="aiChatForm" class="chat-input-row" onsubmit="handleAIChatSubmit(event)">
                 <input type="text" id="aiQueryInput" class="form-control" placeholder="Ask AI a question about sales, inventory, or profit..." required>
                 <button type="submit" class="btn btn-primary">Send 🚀</button>

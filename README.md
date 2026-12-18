@@ -117,8 +117,10 @@ The repository is an incremental implementation. The current version contains wo
 ### AI and operational assistance
 
 - Deterministic, tenant-scoped chat intents for supported metrics such as revenue, sales count, top medicines, expiry, stock, restocking, outlet performance, and margins.
+- Random chatbot question suggestions appear in the AI Hub and can be refreshed or clicked to ask immediately.
 - Unsupported questions can use a local Ollama fallback.
 - Seven-day demand estimates are clearly labeled as insufficient data or a transparent rule-based estimate.
+- The selected medicine demand forecast refreshes automatically every hour while the portal is open and visible.
 - Replenishment suggestions use stock, reorder levels, demand estimates, and available batch quantities.
 - Anomaly detection scans transaction data for unusual values.
 - Low-stock notifications can attempt SMS delivery through a provider-neutral webhook.

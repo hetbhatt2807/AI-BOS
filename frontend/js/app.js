@@ -15,6 +15,8 @@ let appState = {
   ordersError: null,
   refreshPromise: null,
   lastRefreshAt: 0,
+  demandPredictionTimer: null,
+  lastDemandPredictionAt: 0,
   lowStockKeys: new Set(),
   revenueChart: null,
   outletChart: null,
@@ -31,6 +33,8 @@ const ROLE_TABS = {
 document.addEventListener('DOMContentLoaded', async () => {
   setupNavigation();
   initAuthState();
+  renderChatSuggestions();
+  startAutomaticDemandPrediction();
   await checkBackendHealth();
   await loadPublicOutlets();
   document.addEventListener('visibilitychange', () => {
@@ -1701,10 +1705,45 @@ async function renderReportsView() {
 
 // ==================== MEDS AI HUB ====================
 function renderAIHubView() {
+  runAIDemandPrediction({ automatic: true });
   if (currentUser && currentUser.role === 'pharmacist') {
     return;
   }
   loadAIReplenishment();
+}
+
+const CHAT_SUGGESTIONS = [
+  'What is my total revenue?',
+  'How many sales happened?',
+  'Which medicines sold the most?',
+  'What stock is running low?',
+  'Which batches expire soon?',
+  'Which outlet performed best?',
+  'What is my profit margin?',
+  'What should I restock?',
+  'Show me the latest sales summary',
+  'Which medicines have the highest demand?'
+];
+
+function renderChatSuggestions() {
+  const container = document.getElementById('chatSuggestions');
+  if (!container) return;
+
+  const shuffled = [...CHAT_SUGGESTIONS];
+  for (let i = shuffled.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+
+  container.replaceChildren();
+  shuffled.slice(0, 3).forEach(question => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'chat-suggestion';
+    button.textContent = question;
+    button.addEventListener('click', () => submitAIChatQuery(question));
+    container.appendChild(button);
+  });
 }
 
 async function handleAIChatSubmit(event) {
@@ -1713,8 +1752,13 @@ async function handleAIChatSubmit(event) {
   const query = input.value.trim();
   if (!query) return;
 
+  await submitAIChatQuery(query);
+}
+
+async function submitAIChatQuery(query) {
+  const input = document.getElementById('aiQueryInput');
   appendChatMessage(query, 'user');
-  input.value = '';
+  if (input) input.value = '';
 
   const res = await apiCall('/ai/chat', 'POST', { query });
   if (res.success && res.data.response) {
@@ -1733,13 +1777,18 @@ function appendChatMessage(text, sender) {
   container.scrollTop = container.scrollHeight;
 }
 
-async function runAIDemandPrediction() {
+async function runAIDemandPrediction(options = {}) {
   const medId = document.getElementById('aiPredictMedSelect').value;
   const resultBox = document.getElementById('aiPredictionResult');
   if (!medId) {
     resultBox.innerHTML = `⚠️ Please add a medicine first.`;
     return;
   }
+  const now = Date.now();
+  if (options.automatic && now - appState.lastDemandPredictionAt < 60 * 60 * 1000) {
+    return;
+  }
+  appState.lastDemandPredictionAt = now;
   resultBox.innerText = 'Calculating the next 7 days from recent sales...';
 
   const res = await apiCall(`/ai/predict/${medId}${getActiveOutletParam()}`);
@@ -1750,6 +1799,21 @@ async function runAIDemandPrediction() {
   } else {
     resultBox.innerHTML = `🔮 <strong>Prediction failed:</strong> ${res.error || 'Unable to load the forecast.'}`;
   }
+}
+
+function startAutomaticDemandPrediction() {
+  if (appState.demandPredictionTimer) return;
+  appState.demandPredictionTimer = window.setInterval(() => {
+    const allowedRoles = ['admin', 'pharmacist'];
+    if (
+      document.visibilityState === 'visible'
+      && authToken
+      && currentUser
+      && allowedRoles.includes(currentUser.role)
+    ) {
+      runAIDemandPrediction({ automatic: true });
+    }
+  }, 60 * 60 * 1000);
 }
 
 async function runAIAnomalyDetection() {

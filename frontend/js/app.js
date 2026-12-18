@@ -18,6 +18,9 @@ let appState = {
   demandPredictionTimer: null,
   lastDemandPredictionAt: 0,
   lowStockKeys: new Set(),
+  posCart: [],
+  pharmacistOrderCart: [],
+  adminOrderCart: [],
   revenueChart: null,
   outletChart: null,
   topMedsChart: null
@@ -395,7 +398,7 @@ async function refreshAllData() {
     } else if (role === 'pharmacist') {
       await Promise.all([
         fetchOutlets(), fetchMedicines(), fetchBatches(), fetchCustomers(),
-        fetchSalesHistory(), fetchOrders()
+        fetchSalesHistory(), fetchOrders(), fetchWarehouses()
       ]);
       populateDropdowns();
     } else {
@@ -589,6 +592,7 @@ function populateDropdowns() {
 
   const adminOrderOutlet = document.getElementById('adminOrderOutlet');
   const adminOrderSource = document.getElementById('adminOrderSource');
+  const pharmacistOrderSource = document.getElementById('pharmacistOrderSource');
   if (adminOrderOutlet) {
     adminOrderOutlet.innerHTML = appState.outlets.length
       ? `<option value="">-- Choose Destination --</option>` + appState.outlets.map(outlet =>
@@ -604,6 +608,16 @@ function populateDropdowns() {
       ).join('')
       : '<option value="">No warehouse configured</option>';
   }
+  if (pharmacistOrderSource) {
+    const warehouses = appState.warehouses.filter(warehouse =>
+      warehouse.name === 'MedSupply Central' || warehouse.name === 'PharmaHub'
+    );
+    pharmacistOrderSource.innerHTML = warehouses.length
+      ? `<option value="">-- Choose Source Warehouse --</option>` + warehouses.map(outlet =>
+        `<option value="${outlet.id}">${outlet.name} (${outlet.location || 'Main'})</option>`
+      ).join('')
+      : '<option value="">No warehouse configured</option>';
+  }
 
   // Customers select for POS
   const posCustSelect = document.getElementById('posCustomer');
@@ -611,6 +625,8 @@ function populateDropdowns() {
     posCustSelect.innerHTML = `<option value="">Walk-in Customer</option>` + 
       appState.customers.map(c => `<option value="${c.id}">${c.name} (${c.type})</option>`).join('');
   }
+  renderOrderCart('pharmacistOrderCart', 'pharmacistOrderCart');
+  renderOrderCart('adminOrderCart', 'adminOrderCart');
 }
 
 // ==================== DASHBOARD VIEW ====================
@@ -887,38 +903,131 @@ function renderAdminOrdersView() {
 
 async function handlePharmacistOrderSubmit(event) {
   event.preventDefault();
-  const medicineId = Number(document.getElementById('pharmacistOrderMedicine').value);
-  const quantity = Number(document.getElementById('pharmacistOrderQuantity').value);
   const message = document.getElementById('pharmacistOrderMessage').value.trim();
+  const sourceOutletId = Number(document.getElementById('pharmacistOrderSource').value);
+  if (!sourceOutletId) {
+    showToast('Please choose a source warehouse.', 'error');
+    return;
+  }
+  if (!appState.pharmacistOrderCart.length) {
+    showToast('Add at least one medicine to the request.', 'error');
+    return;
+  }
   const res = await apiCall('/orders/request', 'POST', {
-    medicine_id: medicineId, quantity, message
+    items: appState.pharmacistOrderCart.map(item => ({
+      medicine_id: item.medicine_id,
+      quantity: item.quantity,
+    })),
+    source_outlet_id: sourceOutletId,
+    message,
   });
   if (!res.success) {
     showToast(res.error || 'Unable to send order request.', 'error');
     return;
   }
   document.getElementById('pharmacistOrderForm').reset();
-  showToast(`Order #${res.data.order.id} sent to the Warehouse Manager.`, 'success');
+  appState.pharmacistOrderCart = [];
+  renderOrderCart('pharmacistOrderCart', 'pharmacistOrderCart');
+  showToast(`Order group #${res.data.group_id} sent to the Warehouse Manager.`, 'success');
   await fetchOrders();
 }
 
 async function handleAdminOrderSubmit(event) {
   event.preventDefault();
-  const medicineId = Number(document.getElementById('adminOrderMedicine').value);
   const outletId = Number(document.getElementById('adminOrderOutlet').value);
   const sourceOutletId = Number(document.getElementById('adminOrderSource').value);
-  const quantity = Number(document.getElementById('adminOrderQuantity').value);
   const message = document.getElementById('adminOrderMessage').value.trim();
+  if (!appState.adminOrderCart.length) {
+    showToast('Add at least one medicine to the order.', 'error');
+    return;
+  }
   const res = await apiCall('/orders', 'POST', {
-    medicine_id: medicineId, outlet_id: outletId, source_outlet_id: sourceOutletId, quantity, message
+    outlet_id: outletId,
+    source_outlet_id: sourceOutletId,
+    items: appState.adminOrderCart.map(item => ({
+      medicine_id: item.medicine_id,
+      quantity: item.quantity,
+    })),
+    message,
   });
   if (!res.success) {
     showToast(res.error || 'Unable to send supply order.', 'error');
     return;
   }
   document.getElementById('adminSupplyOrderForm').reset();
-  showOrderActionToast(res, `Order #${res.data.order.id} sent to the Warehouse Manager.`);
+  appState.adminOrderCart = [];
+  renderOrderCart('adminOrderCart', 'adminOrderCart');
+  showOrderActionToast(res, `Order group #${res.data.group_id} sent to the Warehouse Manager.`);
   await fetchOrders();
+}
+
+function addPharmacistOrderItem() {
+  addOrderCartItem(
+    'pharmacistOrderCart',
+    'pharmacistOrderMedicine',
+    'pharmacistOrderQuantity',
+  );
+}
+
+function addAdminOrderItem() {
+  addOrderCartItem(
+    'adminOrderCart',
+    'adminOrderMedicine',
+    'adminOrderQuantity',
+  );
+}
+
+function addOrderCartItem(cartKey, medicineSelectId, quantityInputId) {
+  const medicineId = Number(document.getElementById(medicineSelectId).value);
+  const quantity = Number(document.getElementById(quantityInputId).value);
+  const medicine = appState.medicines.find(item => item.id === medicineId);
+  if (!medicine || !Number.isInteger(quantity) || quantity <= 0) {
+    showToast('Select a medicine and enter a valid quantity.', 'error');
+    return;
+  }
+
+  const cart = appState[cartKey];
+  const existing = cart.find(item => item.medicine_id === medicineId);
+  if (existing) {
+    existing.quantity += quantity;
+  } else {
+    cart.push({
+      medicine_id: medicineId,
+      medicine_name: medicine.name,
+      quantity,
+    });
+  }
+  document.getElementById(quantityInputId).value = '1';
+  renderOrderCart(cartKey, cartKey);
+}
+
+function removeOrderCartItem(cartKey, medicineId) {
+  appState[cartKey] = appState[cartKey].filter(item => item.medicine_id !== medicineId);
+  renderOrderCart(cartKey, cartKey);
+}
+
+function renderOrderCart(cartKey, containerId) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  const cart = appState[cartKey];
+  if (!cart.length) {
+    container.innerHTML = '<p class="multi-item-cart-empty">No medicines added yet.</p>';
+    return;
+  }
+  container.innerHTML = `
+    <table class="data-table">
+      <thead><tr><th>Medicine</th><th>Quantity</th><th></th></tr></thead>
+      <tbody>
+        ${cart.map(item => `
+          <tr>
+            <td><strong>${escapeHtml(item.medicine_name)}</strong></td>
+            <td>${item.quantity}</td>
+            <td><button type="button" class="btn btn-secondary btn-sm" onclick="removeOrderCartItem('${cartKey}', ${item.medicine_id})">Remove</button></td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
 }
 
 async function updateSupplyOrderStatus(orderId, status) {
@@ -1100,6 +1209,7 @@ function renderDashboardCharts(revenue, profit) {
 // ==================== POS BILLING VIEW ====================
 function renderPOSView() {
   updatePOSPriceInfo();
+  renderPOSCart();
   renderRecentSalesTable();
 }
 
@@ -1197,8 +1307,80 @@ function updatePOSTotal() {
   const price = med ? med.price : 0;
   const total = price * qty;
 
-  document.getElementById('posSubtotal').innerText = `₹${total.toFixed(2)}`;
-  document.getElementById('posGrandTotal').innerText = `₹${total.toFixed(2)}`;
+  const cartTotal = appState.posCart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const displayedTotal = appState.posCart.length ? cartTotal : total;
+  document.getElementById('posSubtotal').innerText = `₹${displayedTotal.toFixed(2)}`;
+  document.getElementById('posGrandTotal').innerText = `₹${displayedTotal.toFixed(2)}`;
+}
+
+function addPOSCartItem() {
+  const medId = parseInt(document.getElementById('posMedicine').value);
+  const quantity = parseInt(document.getElementById('posQuantity').value);
+  const med = appState.medicines.find(item => item.id === medId);
+  const selectedOutletVal = document.getElementById('currentOutletSelect').value;
+  if (!med || !quantity || quantity <= 0) {
+    showToast('Select a medicine and enter a valid quantity.', 'error');
+    return;
+  }
+  if (!selectedOutletVal || selectedOutletVal === 'all') {
+    showToast('Select a specific outlet before adding medicines.', 'error');
+    return;
+  }
+
+  const outletId = parseInt(selectedOutletVal);
+  const available = appState.batches
+    .filter(batch => batch.medicine_id === medId && batch.outlet_id === outletId)
+    .reduce((sum, batch) => sum + batch.quantity, 0);
+  const existing = appState.posCart.find(item => item.medicine_id === medId);
+  const requested = quantity + (existing ? existing.quantity : 0);
+  if (requested > available) {
+    showToast(`Only ${available} units of ${med.name} are available at this outlet.`, 'error');
+    return;
+  }
+
+  if (existing) {
+    existing.quantity = requested;
+  } else {
+    appState.posCart.push({
+      medicine_id: med.id,
+      medicine_name: med.name,
+      quantity,
+      price: med.price,
+    });
+  }
+  document.getElementById('posQuantity').value = '1';
+  renderPOSCart();
+}
+
+function removePOSCartItem(medicineId) {
+  appState.posCart = appState.posCart.filter(item => item.medicine_id !== medicineId);
+  renderPOSCart();
+}
+
+function renderPOSCart() {
+  const container = document.getElementById('posCartItems');
+  if (!container) return;
+  if (!appState.posCart.length) {
+    container.innerHTML = '<p class="multi-item-cart-empty">No medicines added yet.</p>';
+    updatePOSTotal();
+    return;
+  }
+  container.innerHTML = `
+    <table class="data-table">
+      <thead><tr><th>Medicine</th><th>Qty</th><th>Amount</th><th></th></tr></thead>
+      <tbody>
+        ${appState.posCart.map(item => `
+          <tr>
+            <td><strong>${escapeHtml(item.medicine_name)}</strong></td>
+            <td>${item.quantity}</td>
+            <td>₹${(item.price * item.quantity).toFixed(2)}</td>
+            <td><button type="button" class="btn btn-secondary btn-sm" onclick="removePOSCartItem(${item.medicine_id})">Remove</button></td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
+  updatePOSTotal();
 }
 
 async function handlePOSSubmit(event) {
@@ -1210,8 +1392,6 @@ async function handlePOSSubmit(event) {
     return;
   }
 
-  const medId = parseInt(document.getElementById('posMedicine').value);
-  const qty = parseInt(document.getElementById('posQuantity').value);
   const customerId = parseInt(document.getElementById('posCustomer').value) || null;
   const outletId = parseInt(selectedOutletVal);
 
@@ -1220,21 +1400,25 @@ async function handlePOSSubmit(event) {
     return;
   }
 
-  if (!medId || !qty || qty <= 0) {
-    showToast('Please select a medicine and valid quantity', 'error');
+  if (!appState.posCart.length) {
+    showToast('Add at least one medicine to the cart.', 'error');
     return;
   }
 
   const res = await apiCall('/sales/sell', 'POST', {
-    medicine_id: medId,
-    quantity: qty,
     outlet_id: outletId,
-    customer_id: customerId
+    customer_id: customerId,
+    items: appState.posCart.map(item => ({
+      medicine_id: item.medicine_id,
+      quantity: item.quantity,
+    })),
   });
 
   if (res.success && res.data.invoice) {
     showToast('Sale completed successfully!', 'success');
     renderInvoiceModal(res.data.invoice);
+    appState.posCart = [];
+    renderPOSCart();
     await refreshAllData();
   } else {
     showToast(res.error || 'Sale transaction failed', 'error');
@@ -1243,6 +1427,14 @@ async function handlePOSSubmit(event) {
 
 function renderInvoiceModal(inv) {
   const modalBody = document.getElementById('invoiceModalBody');
+  const items = Array.isArray(inv.items) && inv.items.length
+    ? inv.items
+    : [{
+        medicine_name: inv.medicine_name,
+        quantity: inv.quantity,
+        price_per_unit: inv.price_per_unit,
+        total_price: inv.total_price,
+      }];
   modalBody.innerHTML = `
     <div style="text-align:center; padding:10px; border-bottom:1px dashed rgba(255,255,255,0.15);">
       <h2>✚ ${escapeHtml(inv.shop_name || 'AI-BOS Pharmacy')}</h2>
@@ -1251,18 +1443,16 @@ function renderInvoiceModal(inv) {
       <p class="text-muted fs-sm">Outlet: <strong>${escapeHtml(inv.outlet_name || 'Outlet')}</strong>${inv.outlet_location ? ` — ${escapeHtml(inv.outlet_location)}` : ''}</p>
     </div>
     <div style="padding:16px 0;">
-      <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
-        <span>Item Purchased:</span>
-        <strong>${inv.medicine_name}</strong>
-      </div>
-      <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
-        <span>Quantity:</span>
-        <span>${inv.quantity} units</span>
-      </div>
-      <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
-        <span>Unit Price:</span>
-        <span>₹${inv.price_per_unit || (inv.total_price / inv.quantity)}</span>
-      </div>
+      ${items.map(item => `
+        <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+          <span><strong>${escapeHtml(item.medicine_name)}</strong> × ${item.quantity}</span>
+          <span>₹${Number(item.total_price).toFixed(2)}</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; margin-bottom:8px; color:var(--text-muted); font-size:12px;">
+          <span>Unit Price:</span>
+          <span>₹${Number(item.price_per_unit).toFixed(2)}</span>
+        </div>
+      `).join('')}
       <hr style="border-color:rgba(255,255,255,0.1); margin:12px 0;">
       <div style="display:flex; justify-content:space-between; font-size:18px;">
         <strong>Total Paid:</strong>
@@ -1290,6 +1480,29 @@ function renderRecentSalesTable() {
     return;
   }
 
+  const grouped = [];
+  const byTransaction = new Map();
+  appState.sales.forEach(sale => {
+    const key = sale.transaction_id || `sale-${sale.id}`;
+    if (!byTransaction.has(key)) {
+      const group = {
+        invoice_number: sale.invoice_number,
+        transaction_id: sale.transaction_id,
+        items: [],
+        total_price: 0,
+        quantity: 0,
+        customer_name: sale.customer_name,
+        timestamp: sale.timestamp,
+      };
+      byTransaction.set(key, group);
+      grouped.push(group);
+    }
+    const group = byTransaction.get(key);
+    group.items.push(sale);
+    group.total_price += sale.total_price;
+    group.quantity += sale.quantity;
+  });
+
   container.innerHTML = `
     <table class="data-table">
       <thead>
@@ -1303,10 +1516,10 @@ function renderRecentSalesTable() {
         </tr>
       </thead>
       <tbody>
-        ${appState.sales.map(s => `
+        ${grouped.map(s => `
           <tr>
             <td><code>${s.invoice_number || 'INV-' + s.id}</code></td>
-            <td><strong>${s.medicine_name}</strong></td>
+            <td>${s.items.map(item => `<strong>${escapeHtml(item.medicine_name)}</strong> × ${item.quantity}`).join('<br>')}</td>
             <td>${s.quantity}</td>
             <td>₹${s.total_price.toFixed(2)}</td>
             <td>${s.customer_name || 'Walk-in'}</td>
@@ -1793,7 +2006,10 @@ async function runAIDemandPrediction(options = {}) {
 
   const res = await apiCall(`/ai/predict/${medId}${getActiveOutletParam()}`);
   if (res.success && Number.isInteger(res.data.predicted_demand)) {
-    resultBox.innerHTML = `🔮 <strong>Estimated demand for the next ${res.data.forecast_days} days:</strong> <span class="badge badge-success">${res.data.predicted_demand} units</span><br><small>${res.data.message} Based on ${res.data.observations} sales over ${res.data.observed_days} days.</small>`;
+    const label = res.data.status === 'limited_estimate'
+      ? 'Limited demand estimate'
+      : 'Estimated demand';
+    resultBox.innerHTML = `🔮 <strong>${label} for the next ${res.data.forecast_days} days:</strong> <span class="badge badge-success">${res.data.predicted_demand} units</span><br><small>${res.data.message} Based on ${res.data.observations} sales over ${res.data.observed_days} days.</small>`;
   } else if (res.success) {
     resultBox.innerHTML = `🔮 <strong>Prediction unavailable:</strong> ${res.data.message || 'Not enough recent sales history.'}`;
   } else {
@@ -1905,5 +2121,10 @@ window.filterMedicinesTable = filterMedicinesTable;
 window.filterBatchesTable = filterBatchesTable;
 window.updatePOSPriceInfo = updatePOSPriceInfo;
 window.updatePOSTotal = updatePOSTotal;
+window.addPOSCartItem = addPOSCartItem;
+window.removePOSCartItem = removePOSCartItem;
+window.addPharmacistOrderItem = addPharmacistOrderItem;
+window.addAdminOrderItem = addAdminOrderItem;
+window.removeOrderCartItem = removeOrderCartItem;
 window.refreshAllData = refreshAllData;
 

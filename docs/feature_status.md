@@ -14,7 +14,7 @@ Status reflects code inspected in this workspace. “Complete” means implement
 | Pharmacy catalog schema migration | PARTIALLY COMPLETE | Additive migration applied by the Flask reloader; verified catalog columns and current table counts in a clean online backup. |
 | Batch and expiry | PARTIALLY COMPLETE | Batch intake, list, FEFO-like sale ordering, and expiry query exist; batch cost/status/write-off and allocation ledger absent. |
 | Inventory and stock movement ledger | PARTIALLY COMPLETE | Shared inventory endpoints record movements; legacy batch and sale flows bypass this service. |
-| Sales / invoice | PARTIALLY COMPLETE | Single-item sale and invoice in a transaction; no line items, payments, returns, prescription workflow, or historical COGS. |
+| Sales / invoice | PARTIALLY COMPLETE | Multi-item cart checkout and invoice items are implemented with atomic stock allocation; payments, returns, prescription workflow, and historical COGS remain incomplete. |
 | Suppliers and purchasing | NOT IMPLEMENTED | No purchase-order or goods-receipt service. |
 | Customers | PARTIALLY COMPLETE | Basic business-owned profile and sale association; no segments or privacy communication workflow. |
 | Expenses / cash / financial operations | NOT IMPLEMENTED | No expense, register, reconciliation, or payment ledger. |

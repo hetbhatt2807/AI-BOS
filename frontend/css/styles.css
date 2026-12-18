@@ -725,6 +725,24 @@ body.dark-theme {
   border-top: 1px dashed rgba(255, 255, 255, 0.15);
 }
 
+.multi-item-cart {
+  padding: 12px;
+  border: 1px solid var(--bg-card-border);
+  border-radius: var(--radius-sm);
+  background: rgba(0, 0, 0, 0.18);
+}
+
+.multi-item-cart table {
+  margin: 0;
+}
+
+.multi-item-cart-empty {
+  color: var(--text-muted);
+  font-size: 12px;
+  text-align: center;
+  padding: 8px;
+}
+
 /* AI Hub & Chat */
 .ai-hub-grid {
   display: flex;

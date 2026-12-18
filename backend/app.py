@@ -28,6 +28,7 @@ from backend.core.migrations.product_fields import migrate_product_fields
 from backend.core.migrations.business_inventory import migrate_business_inventory
 from backend.core.migrations.business_sku import migrate_business_sku
 from backend.core.migrations.pharmacy_catalog import migrate_pharmacy_catalog
+from backend.core.migrations.multi_item import migrate_multi_item_columns
 from backend.core.migrations.medical_store_defaults import seed_medical_store_defaults
 from backend.industries.base.routes import industry_bp
 from backend.services.inventory_service.models.inventory import Inventory, StockMovement
@@ -64,6 +65,7 @@ if os.environ.get("AI_BOS_SKIP_DB_INIT") != "1":
     migrate_business_inventory(engine)
     migrate_business_sku(engine)
     migrate_pharmacy_catalog(engine)
+    migrate_multi_item_columns(engine)
     Base.metadata.create_all(bind=engine)
     seed_medical_store_defaults(engine)
 

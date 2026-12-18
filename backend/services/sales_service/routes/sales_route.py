@@ -23,6 +23,36 @@ from backend.services.notification_service.sms import notify_if_stock_is_low
 sales_bp = Blueprint("sales", __name__)
 
 
+def _sale_items(data):
+    raw_items = data.get("items")
+    if raw_items is not None:
+        if not isinstance(raw_items, list) or not raw_items:
+            return None, "items must be a non-empty array"
+        items = []
+        for item in raw_items:
+            if not isinstance(item, dict):
+                return None, "Each item must be an object"
+            medicine_id = item.get("medicine_id")
+            quantity = item.get("quantity")
+            if type(medicine_id) is not int or type(quantity) is not int or quantity <= 0:
+                return None, "Each item requires an integer medicine_id and positive integer quantity"
+            items.append({"medicine_id": medicine_id, "quantity": quantity})
+    else:
+        medicine_id = data.get("medicine_id")
+        quantity = data.get("quantity")
+        if type(medicine_id) is not int or type(quantity) is not int or quantity <= 0:
+            return None, "medicine_id and a positive integer quantity are required"
+        items = [{"medicine_id": medicine_id, "quantity": quantity}]
+
+    merged = {}
+    for item in items:
+        merged[item["medicine_id"]] = merged.get(item["medicine_id"], 0) + item["quantity"]
+    return [
+        {"medicine_id": medicine_id, "quantity": quantity}
+        for medicine_id, quantity in merged.items()
+    ], None
+
+
 @sales_bp.route("/sell", methods=["POST"])
 @token_required
 @role_required(["admin", "pharmacist"])
@@ -33,28 +63,21 @@ def sell_medicine():
     if not isinstance(data, dict):
         return jsonify({"error": "Request body must be a JSON object"}), 400
 
-    medicine_id = data.get("medicine_id")
-    quantity_needed = data.get("quantity")
     outlet_id = data.get("outlet_id")
-    if type(quantity_needed) is not int:
-        return jsonify({"error": "Quantity must be an integer"}), 400
-    if type(medicine_id) is not int or type(outlet_id) is not int:
-        return jsonify({"error": "Medicine and outlet are required"}), 400
-    if quantity_needed <= 0:
-        return jsonify({"error": "Quantity must be greater than 0"}), 400
+    items, item_error = _sale_items(data)
+    if item_error:
+        return jsonify({"error": item_error}), 400
+    if type(outlet_id) is not int:
+        return jsonify({"error": "outlet_id is required"}), 400
 
     db = SessionLocal()
     try:
         user, error = load_business_context(db)
         if error:
             return error
-        medicine = db.query(Medicine).filter(
-            Medicine.id == medicine_id,
-            Medicine.business_id == user.business_id,
-        ).first()
         outlet = authorized_outlet(db, user, outlet_id)
-        if not medicine or not outlet:
-            return jsonify({"error": "Medicine or outlet not found"}), 404
+        if not outlet:
+            return jsonify({"error": "Outlet not found"}), 404
 
         customer_id = data.get("customer_id")
         customer = None
@@ -68,67 +91,108 @@ def sell_medicine():
             if not customer:
                 return jsonify({"error": "Customer not found"}), 404
 
-        # Ownership is verified through both parent records for every batch.
-        batches = db.query(Batch).join(
-            Medicine, Medicine.id == Batch.medicine_id
-        ).join(Outlet, Outlet.id == Batch.outlet_id).filter(
-            Batch.medicine_id == medicine.id,
-            Batch.outlet_id == outlet.id,
-            Medicine.business_id == user.business_id,
-            Outlet.business_id == user.business_id,
-        ).with_for_update().order_by(Batch.expiry_date, Batch.id).all()
-
-        sellable_batches = [batch for batch in batches if batch.expiry_date >= datetime.now(timezone.utc).date()]
-        configured_levels = [
-            level for level in (
-                medicine.reorder_level,
-                medicine.minimum_stock,
-                db.query(Inventory.reorder_level).filter_by(
-                    business_id=user.business_id, outlet_id=outlet.id, product_id=medicine.id
-                ).scalar(),
-            )
-            if type(level) is int and level > 0
-        ]
-        reorder_level = max(configured_levels) if configured_levels else None
-
         now = datetime.now(timezone.utc)
+        transaction_id = uuid.uuid4().hex
+        sale_rows = []
+        invoice_items = []
+        notifications = []
         total_price = 0
-        remaining_qty = quantity_needed
-        for batch in sellable_batches:
-            if batch.expiry_date < now.date() or batch.quantity <= 0:
-                continue
-            taken = min(batch.quantity, remaining_qty)
-            batch.quantity -= taken
-            total_price += taken * medicine.price
-            remaining_qty -= taken
-            if remaining_qty == 0:
-                break
-        if remaining_qty > 0:
-            db.rollback()
-            return jsonify({"error": "Not enough stock"}), 400
+        total_profit = 0
 
-        sale = Sale(
-            medicine_id=medicine.id,
-            quantity=quantity_needed,
-            total_price=total_price,
-            outlet_id=outlet.id,
-            timestamp=now,
-            customer_id=customer.id if customer else None,
-        )
-        db.add(sale)
+        for item in items:
+            medicine = db.query(Medicine).filter(
+                Medicine.id == item["medicine_id"],
+                Medicine.business_id == user.business_id,
+            ).first()
+            if not medicine:
+                db.rollback()
+                return jsonify({"error": "Medicine not found"}), 404
+
+            batches = db.query(Batch).join(
+                Medicine, Medicine.id == Batch.medicine_id
+            ).join(Outlet, Outlet.id == Batch.outlet_id).filter(
+                Batch.medicine_id == medicine.id,
+                Batch.outlet_id == outlet.id,
+                Medicine.business_id == user.business_id,
+                Outlet.business_id == user.business_id,
+            ).with_for_update().order_by(Batch.expiry_date, Batch.id).all()
+            sellable_batches = [
+                batch for batch in batches if batch.expiry_date >= now.date()
+            ]
+            remaining_qty = item["quantity"]
+            item_total = 0
+            for batch in sellable_batches:
+                if batch.quantity <= 0:
+                    continue
+                taken = min(batch.quantity, remaining_qty)
+                batch.quantity -= taken
+                item_total += taken * medicine.price
+                remaining_qty -= taken
+                if remaining_qty == 0:
+                    break
+            if remaining_qty > 0:
+                db.rollback()
+                return jsonify({
+                    "error": f"Not enough stock for {medicine.name}",
+                    "medicine_id": medicine.id,
+                }), 400
+
+            sale = Sale(
+                medicine_id=medicine.id,
+                quantity=item["quantity"],
+                total_price=item_total,
+                outlet_id=outlet.id,
+                timestamp=now,
+                customer_id=customer.id if customer else None,
+                transaction_id=transaction_id,
+            )
+            db.add(sale)
+            sale_rows.append(sale)
+            total_price += item_total
+            total_profit += item_total - item["quantity"] * medicine.cost_price
+            invoice_items.append({
+                "medicine_id": medicine.id,
+                "medicine_name": medicine.name,
+                "quantity": item["quantity"],
+                "price_per_unit": medicine.price,
+                "total_price": item_total,
+                "remaining_stock": sum(max(0, batch.quantity) for batch in sellable_batches),
+            })
+
+            configured_levels = [
+                level for level in (
+                    medicine.reorder_level,
+                    medicine.minimum_stock,
+                    db.query(Inventory.reorder_level).filter_by(
+                        business_id=user.business_id,
+                        outlet_id=outlet.id,
+                        product_id=medicine.id,
+                    ).scalar(),
+                )
+                if type(level) is int and level > 0
+            ]
+            reorder_level = max(configured_levels) if configured_levels else None
+            notifications.append((
+                medicine.name,
+                sum(max(0, batch.quantity) for batch in sellable_batches),
+                reorder_level,
+            ))
+
         db.flush()
         invoice_number = f"INV-{uuid.uuid4().hex[:8]}"
-        invoice = Invoice(invoice_number=invoice_number, sale_id=sale.id)
+        invoice = Invoice(invoice_number=invoice_number, sale_id=sale_rows[0].id)
         db.add(invoice)
         # Commit stock, sale, and invoice together so a failed invoice write
         # cannot leave consumed stock or a sale without its invoice.
         db.commit()
 
-        if reorder_level is not None:
+        for medicine_name, remaining_stock, reorder_level in notifications:
+            if reorder_level is None:
+                continue
             notify_if_stock_is_low(
-                medicine_name=medicine.name,
+                medicine_name=medicine_name,
                 outlet_name=outlet.name,
-                current_stock=sum(max(0, batch.quantity) for batch in sellable_batches),
+                current_stock=remaining_stock,
                 reorder_level=reorder_level,
             )
 
@@ -136,34 +200,44 @@ def sell_medicine():
         business = db.query(BusinessProfile).filter(
             BusinessProfile.id == user.business_id
         ).first()
-        log_action(user_id=user_id, action="SALE", entity="Medicine", entity_id=medicine.id,
-                   description=f"Sold {quantity_needed} units from outlet {outlet.id}")
-        logger.info("User %s made sale - Medicine ID: %s, Quantity: %s, Outlet: %s",
-                    user_id, medicine.id, quantity_needed, outlet.id)
-        profit = total_price - (quantity_needed * medicine.cost_price)
+        for item, sale in zip(items, sale_rows):
+            log_action(
+                user_id=user_id,
+                action="SALE",
+                entity="Medicine",
+                entity_id=item["medicine_id"],
+                description=f"Sold {item['quantity']} units from outlet {outlet.id}",
+            )
+            logger.info(
+                "User %s made sale - Medicine ID: %s, Quantity: %s, Outlet: %s",
+                user_id, item["medicine_id"], item["quantity"], outlet.id,
+            )
         log_action(user_id=user_id, action="INVOICE_CREATED", entity="Invoice", entity_id=invoice.id,
                    description=f"Invoice {invoice_number} created")
 
+        first = invoice_items[0]
         return jsonify({
             "message": "Sale completed",
             "invoice": {
                 "invoice_id": invoice_number,
                 "shop_name": business.business_name if business else "AI-BOS Pharmacy",
-                "medicine_id": medicine.id,
-                "medicine_name": medicine.name,
+                "transaction_id": transaction_id,
+                "medicine_id": first["medicine_id"],
+                "medicine_name": first["medicine_name"],
                 "outlet_id": outlet.id,
                 "outlet_name": outlet.name,
                 "outlet_location": outlet.location,
-                "quantity": quantity_needed,
-                "price_per_unit": medicine.price,
+                "quantity": first["quantity"],
+                "price_per_unit": first["price_per_unit"],
                 "total_price": total_price,
-                "profit": profit,
-                "remaining_stock": sum(max(0, batch.quantity) for batch in sellable_batches),
+                "profit": total_profit,
+                "remaining_stock": first["remaining_stock"],
+                "items": invoice_items,
                 "timestamp": now.strftime("%Y-%m-%d %H:%M:%S"),
             },
         })
     except Exception:
-        logger.exception("Error during sale - Medicine ID: %s, Outlet: %s", medicine_id, outlet_id)
+        logger.exception("Error during sale - Outlet: %s", outlet_id)
         db.rollback()
         return jsonify({"error": "An error occurred during the sale process"}), 500
     finally:
@@ -212,6 +286,7 @@ def get_all_sales():
                 "outlet_name": outlet.name,
                 "customer_name": customer.name if customer else "Walk-in",
                 "invoice_number": invoice.invoice_number if invoice else f"INV-{sale.id}",
+                "transaction_id": sale.transaction_id,
                 "timestamp": sale.timestamp.strftime("%Y-%m-%d %H:%M:%S") if sale.timestamp else "",
             })
         return jsonify(result)

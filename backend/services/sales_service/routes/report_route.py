@@ -40,6 +40,14 @@ def _sales_query(db, user, outlet_id):
     return query
 
 
+def _transaction_count(query):
+    legacy_count = query.filter(Sale.transaction_id.is_(None)).count()
+    transaction_count = query.filter(Sale.transaction_id.is_not(None)).with_entities(
+        func.count(func.distinct(Sale.transaction_id))
+    ).scalar() or 0
+    return legacy_count + transaction_count
+
+
 @report_bp.route("/revenue", methods=["GET"])
 @token_required
 @role_required(REPORT_ROLES)
@@ -95,7 +103,9 @@ def sales_count():
         user, outlet_id, error = _context_and_outlet(db)
         if error:
             return error
-        return jsonify({"total_sales": _sales_query(db, user, outlet_id).count()})
+        return jsonify({"total_sales": _transaction_count(
+            _sales_query(db, user, outlet_id)
+        )})
     finally:
         db.close()
 
@@ -154,7 +164,9 @@ def outlet_performance():
                 "total_revenue": round(total_revenue, 2), "total_cost": round(total_cost, 2),
                 "total_profit": round(profit, 2),
                 "profit_margin": round((profit / total_revenue) * 100, 1) if total_revenue else 0,
-                "total_sales": len(sales), "top_medicine": top_medicine,
+                "total_sales": _transaction_count(
+                    _sales_query(db, user, outlet.id)
+                ), "top_medicine": top_medicine,
                 "top_medicine_qty": med_sales.get(top_medicine, 0),
             })
         return jsonify(sorted(data, key=lambda item: item["total_revenue"], reverse=True))

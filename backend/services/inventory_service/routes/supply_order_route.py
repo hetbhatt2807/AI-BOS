@@ -1,6 +1,7 @@
 """Role-scoped pharmacy replenishment requests and delivery tracking."""
 
 import os
+import uuid
 from datetime import date, datetime, timezone
 
 from flask import Blueprint, jsonify, request
@@ -65,6 +66,36 @@ def _valid_message(value):
     return value.strip() or None, None
 
 
+def _order_items(data):
+    raw_items = data.get("items")
+    if raw_items is not None:
+        if not isinstance(raw_items, list) or not raw_items:
+            return None, "items must be a non-empty array"
+        items = []
+        for item in raw_items:
+            if not isinstance(item, dict):
+                return None, "Each item must be an object"
+            medicine_id = item.get("medicine_id")
+            quantity = item.get("quantity")
+            if type(medicine_id) is not int or type(quantity) is not int or quantity <= 0:
+                return None, "Each item requires an integer medicine_id and positive integer quantity"
+            items.append({"medicine_id": medicine_id, "quantity": quantity})
+    else:
+        medicine_id = data.get("medicine_id")
+        quantity = data.get("quantity")
+        if type(medicine_id) is not int or type(quantity) is not int or quantity <= 0:
+            return None, "medicine_id and a positive integer quantity are required"
+        items = [{"medicine_id": medicine_id, "quantity": quantity}]
+
+    merged = {}
+    for item in items:
+        merged[item["medicine_id"]] = merged.get(item["medicine_id"], 0) + item["quantity"]
+    return [
+        {"medicine_id": medicine_id, "quantity": quantity}
+        for medicine_id, quantity in merged.items()
+    ], None
+
+
 def _serialize_datetime(value):
     if value is None:
         return None
@@ -95,6 +126,7 @@ def _order_json(db, order):
         "order_type": order.order_type,
         "status": order.status,
         "status_label": STATUS_LABELS.get(order.status, order.status),
+        "group_id": order.group_id,
         "medicine_id": order.medicine_id,
         "medicine_name": medicine.name if medicine else "Unknown medicine",
         "outlet_id": order.outlet_id,
@@ -193,10 +225,9 @@ def _create_order(order_type, initial_status):
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify({"error": "Request body must be a JSON object"}), 400
-    medicine_id = data.get("medicine_id")
-    quantity = data.get("quantity")
-    if type(medicine_id) is not int or type(quantity) is not int or quantity <= 0:
-        return jsonify({"error": "medicine_id and a positive integer quantity are required"}), 400
+    items, item_error = _order_items(data)
+    if item_error:
+        return jsonify({"error": item_error}), 400
     message, message_error = _valid_message(data.get("message"))
     if message_error:
         return jsonify({"error": message_error}), 400
@@ -206,13 +237,6 @@ def _create_order(order_type, initial_status):
         user, error = load_business_context(db)
         if error:
             return error
-        medicine = db.query(Medicine).filter(
-            Medicine.id == medicine_id,
-            Medicine.business_id == user.business_id,
-        ).first()
-        if not medicine:
-            return jsonify({"error": "Medicine not found"}), 404
-
         outlet_id = user.outlet_id if user.role == "pharmacist" else data.get("outlet_id")
         if type(outlet_id) is not int:
             return jsonify({"error": "A destination outlet is required"}), 400
@@ -224,7 +248,7 @@ def _create_order(order_type, initial_status):
             return jsonify({"error": "Outlet not found"}), 404
 
         source_outlet_id = data.get("source_outlet_id")
-        if user.role == "admin":
+        if user.role == "admin" or source_outlet_id is not None:
             if type(source_outlet_id) is not int:
                 return jsonify({"error": "A source warehouse is required"}), 400
             source_outlet = db.query(Outlet).filter(
@@ -233,31 +257,50 @@ def _create_order(order_type, initial_status):
             ).first()
             if not source_outlet or (source_outlet.type or "").lower() != "warehouse":
                 return jsonify({"error": "Source warehouse not found"}), 404
-        else:
-            source_outlet_id = None
 
-        order = SupplyOrder(
-            business_id=user.business_id,
-            medicine_id=medicine.id,
-            outlet_id=outlet.id,
-            source_outlet_id=source_outlet_id,
-            created_by=user.id,
-            order_type=order_type,
-            quantity=quantity,
-            status=initial_status,
-            message=message,
-        )
-        db.add(order)
+        group_id = uuid.uuid4().hex
+        orders = []
+        for item in items:
+            medicine = db.query(Medicine).filter(
+                Medicine.id == item["medicine_id"],
+                Medicine.business_id == user.business_id,
+            ).first()
+            if not medicine:
+                db.rollback()
+                return jsonify({"error": "Medicine not found"}), 404
+            order = SupplyOrder(
+                business_id=user.business_id,
+                medicine_id=medicine.id,
+                outlet_id=outlet.id,
+                source_outlet_id=source_outlet_id,
+                created_by=user.id,
+                order_type=order_type,
+                quantity=item["quantity"],
+                status=initial_status,
+                message=message,
+                group_id=group_id,
+            )
+            db.add(order)
+            orders.append(order)
+
         db.flush()
-        _record_event(db, order, user, message)
+        for order in orders:
+            _record_event(db, order, user, message)
         db.commit()
-        db.refresh(order)
+        for order in orders:
+            db.refresh(order)
 
-        notification_sent = _notify_admin(order, db, STATUS_LABELS[initial_status])
+        notification_results = [
+            _notify_admin(order, db, STATUS_LABELS[initial_status])
+            for order in orders
+        ]
+        notification_sent = all(notification_results)
         if _sms_configured() and not notification_sent:
-            logger.warning("Admin SMS notification failed for supply order id=%s", order.id)
+            logger.warning("Admin SMS notification failed for supply order group=%s", group_id)
         return jsonify({
-            "order": _order_json(db, order),
+            "order": _order_json(db, orders[0]),
+            "orders": [_order_json(db, order) for order in orders],
+            "group_id": group_id,
             "notification_sent": notification_sent,
             "sms_configured": _sms_configured(),
         }), 201

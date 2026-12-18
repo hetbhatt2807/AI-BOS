@@ -305,11 +305,17 @@
                 <p class="text-muted fs-sm mt-2">Your request is sent directly to the Warehouse Manager for this outlet.</p>
                 <div class="form-group mt-3">
                   <label for="pharmacistOrderMedicine">Medicine *</label>
-                  <select id="pharmacistOrderMedicine" class="form-control" required></select>
+                  <select id="pharmacistOrderMedicine" class="form-control"></select>
                 </div>
                 <div class="form-group mt-3">
                   <label for="pharmacistOrderQuantity">Quantity *</label>
-                  <input id="pharmacistOrderQuantity" class="form-control" type="number" min="1" step="1" required>
+                  <input id="pharmacistOrderQuantity" class="form-control" type="number" min="1" step="1" value="1">
+                </div>
+                <button type="button" class="btn btn-secondary mt-3" onclick="addPharmacistOrderItem()">➕ Add Medicine to Request</button>
+                <div id="pharmacistOrderCart" class="multi-item-cart mt-3"></div>
+                <div class="form-group mt-3">
+                  <label for="pharmacistOrderSource">Source Warehouse *</label>
+                  <select id="pharmacistOrderSource" class="form-control" required></select>
                 </div>
                 <div class="form-group mt-3">
                   <label for="pharmacistOrderMessage">Message to Warehouse</label>
@@ -358,7 +364,7 @@
 
                 <div class="form-group mt-3">
                   <label for="posMedicine">Select Medicine *</label>
-                  <select id="posMedicine" class="form-control" required onchange="updatePOSPriceInfo()">
+                  <select id="posMedicine" class="form-control" onchange="updatePOSPriceInfo()">
                     <option value="">-- Choose Medicine --</option>
                   </select>
                 </div>
@@ -381,8 +387,11 @@
 
                 <div class="form-group mt-4">
                   <label for="posQuantity">Quantity to Sell *</label>
-                  <input type="number" id="posQuantity" class="form-control" min="1" value="1" required oninput="updatePOSTotal()">
+                  <input type="number" id="posQuantity" class="form-control" min="1" value="1" oninput="updatePOSTotal()">
                 </div>
+
+                <button type="button" class="btn btn-secondary btn-block mt-3" onclick="addPOSCartItem()">➕ Add Medicine to Cart</button>
+                <div id="posCartItems" class="multi-item-cart mt-3"></div>
 
                 <div class="pos-summary-box glass-card mt-4">
                   <div class="summary-line">
@@ -496,7 +505,7 @@
               <h3>Send New Order to Warehouse</h3>
               <div class="form-group mt-3">
                 <label for="adminOrderMedicine">Medicine *</label>
-                <select id="adminOrderMedicine" class="form-control" required></select>
+                <select id="adminOrderMedicine" class="form-control"></select>
               </div>
               <div class="form-group mt-3">
                 <label for="adminOrderOutlet">Destination Outlet *</label>
@@ -508,8 +517,10 @@
               </div>
               <div class="form-group mt-3">
                 <label for="adminOrderQuantity">Quantity *</label>
-                <input id="adminOrderQuantity" class="form-control" type="number" min="1" step="1" required>
+                <input id="adminOrderQuantity" class="form-control" type="number" min="1" step="1" value="1">
               </div>
+              <button type="button" class="btn btn-secondary mt-3" onclick="addAdminOrderItem()">➕ Add Medicine to Order</button>
+              <div id="adminOrderCart" class="multi-item-cart mt-3"></div>
               <div class="form-group mt-3">
                 <label for="adminOrderMessage">Message to Warehouse</label>
                 <textarea id="adminOrderMessage" class="form-control" rows="3" maxlength="500" placeholder="Add order instructions"></textarea>

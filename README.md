@@ -87,7 +87,9 @@ The repository is an incremental implementation. The current version contains wo
 ### Sales and invoices
 
 - Create a single-item sale with quantity, outlet, medicine/product, and optional customer.
+- Create a multi-item sale with one `items` array containing medicine IDs and quantities.
 - Allocate unexpired batches before completing the sale.
+- Roll back the complete checkout if any item lacks sufficient stock.
 - Create a sale and invoice in one database transaction.
 - List scoped sales.
 - Support basic customer profiles and customer association.
@@ -107,6 +109,8 @@ The repository is an incremental implementation. The current version contains wo
 
 - Admin can send an order to a configured source warehouse.
 - Pharmacists can send direct requests for their assigned outlet.
+- Pharmacists choose the source warehouse (for example, MedSupply Central or PharmaHub) when sending a stock request.
+- Both admin and pharmacist order APIs can create multiple medicine lines in one grouped request.
 - Warehouse Managers receive an isolated inbox for their assigned source warehouse.
 - Track order lifecycle events and timestamps.
 - Move orders through requested/sent, dispatched, arrived, rejected, and cancelled states.
@@ -403,7 +407,7 @@ Before a release:
 - The current sale flow supports one product per request.
 - Batch allocations and historical COGS are not persisted.
 - Batch and inventory ledgers are not fully reconciled.
-- Purchase orders, supplier invoices, supplier payments, expenses, cash registers, returns/refunds, and multi-line sales have no complete workflow.
+- Purchase orders, supplier invoices, supplier payments, expenses, cash registers, and returns/refunds have no complete workflow.
 - Prescription capture and role-gated dispensing are not implemented.
 - The AI fallback has no provider abstraction, conversation memory, or controlled action lifecycle.
 - The UI contains demo data and legacy labels; not every display or button has been verified against a live API.
@@ -441,7 +445,7 @@ Other documented roadmap work includes:
 2. Unify batch and inventory balances behind one transaction service.
 3. Persist immutable batch allocations and historical sale costs.
 4. Add supplier purchase orders, goods receipt, invoices, and payments.
-5. Add multi-line sales, returns/refunds, payment records, expenses, and cash reconciliation.
+5. Add returns/refunds, payment records, expenses, and cash reconciliation.
 6. Add prescription capture and pharmacy-specific dispensing controls.
 7. Complete a scoped authorization audit for every endpoint and model.
 8. Add provider-independent AI tools, usage/audit records, memory controls, and human-approved actions.

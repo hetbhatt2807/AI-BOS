@@ -56,7 +56,7 @@ Example request:
 
 - `POST /outlet/add` — admin only; accepts `name`, optional `location`, and `type`.
 - `GET /outlet/all` — current business retail outlets only (legacy behavior may create default outlets if none exist). Source warehouses are excluded.
-- `GET /outlet/warehouses` — admin only; lists configured source warehouses (`MedSupply Central` and `PharmaHub`) for order creation.
+- `GET /outlet/warehouses` — admin and pharmacist; lists the two configured source warehouses (`MedSupply Central` and `PharmaHub`) for order creation.
 - `POST /inventory/initialize` — admin/warehouse/pharmacist; requires `outlet_id`, `product_id`, optional `quantity`, `reorder_level`.
 - `GET /inventory/all`, `/inventory/summary`, `/inventory/low-stock` — business/outlet-scoped stock.
 - `GET /inventory/product/<id>`, `/inventory/outlet/<id>` — scoped inventory lookups.
@@ -67,7 +67,22 @@ Example request:
 
 ## Sales and reports
 
-- `POST /sales/sell` — admin/pharmacist; current implementation accepts one `medicine_id`, integer `quantity`, and `outlet_id`, with optional `customer_id`. It allocates eligible batches by earliest expiry, then creates a sale and invoice in one transaction.
+- `POST /sales/sell` — admin/pharmacist; accepts `outlet_id`, optional `customer_id`, and either the legacy `medicine_id` + `quantity` fields or a multi-item `items` array. Each item requires an integer `medicine_id` and positive integer `quantity`. Duplicate medicine IDs are merged. It allocates eligible batches by earliest expiry, creates one sale row per item with a shared transaction ID, and creates one invoice in one database transaction. A stock failure for any item rolls back the entire checkout.
+- Multi-item request example:
+
+```json
+{
+  "outlet_id": 1,
+  "customer_id": 4,
+  "items": [
+    {"medicine_id": 10, "quantity": 10},
+    {"medicine_id": 11, "quantity": 5},
+    {"medicine_id": 12, "quantity": 20}
+  ]
+}
+```
+
+The response invoice contains an `items` array with each medicine, quantity, unit price, line total, and remaining stock. Legacy single-item response fields remain available for compatibility.
 - `GET /sales/all` — scoped sales list; optional `outlet_id` filter.
 - `GET /report/revenue`, `/report/profit`, `/report/sales-count`, `/report/outlet-performance`, `/report/top-medicines`, `/report/fast-moving` — current sales summaries for Admin and Pharmacist. Warehouse managers cannot access outlet sales reports. Profit uses the current product cost and is not historical batch COGS.
 
@@ -83,10 +98,25 @@ Example request:
 
 - `GET /orders` — admin, Warehouse Manager, or Pharmacist. Admin sees all business orders, Warehouse sees the persistent inbox, and Pharmacist sees only that outlet's orders.
 - Warehouse Manager inboxes are isolated by the source warehouse assigned to their login outlet. Admin orders sent to MedSupply Central or PharmaHub appear only to the manager logged into that source warehouse. Direct pharmacist requests are visible to every warehouse manager.
-- `POST /orders` — admin sends a new order to the Warehouse Manager. Requires `medicine_id`, `outlet_id`, `source_outlet_id` for a configured warehouse, positive `quantity`, and optional `message`. Source warehouse is informational for new-stock receipt; confirmed delivery adds the received batch to the destination.
-- `POST /orders/request` — pharmacist sends a direct request to the Warehouse Manager for the pharmacist's assigned outlet.
+- `POST /orders` — admin sends a new order to the Warehouse Manager. Requires `outlet_id`, `source_outlet_id` for a configured warehouse, optional `message`, and either the legacy `medicine_id` + `quantity` fields or a multi-item `items` array. Source warehouse is informational for new-stock receipt; confirmed delivery adds the received batch to the destination.
+- `POST /orders/request` — pharmacist sends a request for their assigned outlet. The UI requires `source_outlet_id` to select MedSupply Central, PharmaHub, or another configured warehouse. The API also accepts omitted `source_outlet_id` for legacy direct requests, which remain visible to every warehouse manager. It accepts the same legacy fields or a multi-item `items` array.
+- Multi-item order example:
+
+```json
+{
+  "outlet_id": 1,
+  "source_outlet_id": 2,
+  "items": [
+    {"medicine_id": 10, "quantity": 20},
+    {"medicine_id": 11, "quantity": 15}
+  ],
+  "message": "Please send both medicines together."
+}
+```
+
+Each item becomes a separate supply-order row with the same `group_id`. The response includes `order` for compatibility and `orders` for all lines. Warehouse status and Admin delivery confirmation operate on each line, allowing the warehouse to handle mixed shipments item by item.
 - `PATCH /orders/<id>/status` — Warehouse Manager delivers an order by moving it directly from `requested`/`sent` to `dispatched`, then to `arrived`, or rejects it. An ISO 8601 timezone-aware ETA can be supplied. Marking arrived requires `batch_number` and `expiry_date`.
-- `POST /orders/<id>/confirm-delivery` — Admin only. Adds the received quantity as a batch to the destination outlet and makes it sellable only after confirmation.
+- `POST /orders/<id>/confirm-delivery` — Admin only. Adds that line's received quantity as a batch to the destination outlet and makes it sellable only after confirmation.
 - `POST /orders/<id>/cancel` — Admin only.
 - Every order records a tracking timeline. Admin receives SMS lifecycle notifications through `AI_BOS_SMS_WEBHOOK_URL`; `AI_BOS_ADMIN_PHONE` must be in E.164 format.
 

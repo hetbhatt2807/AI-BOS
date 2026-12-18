@@ -8,6 +8,7 @@ from backend.core.migrations.business_inventory import migrate_business_inventor
 from backend.core.migrations.product_fields import migrate_product_fields
 from backend.core.migrations.business_sku import migrate_business_sku
 from backend.core.migrations.pharmacy_catalog import migrate_pharmacy_catalog
+from backend.core.migrations.multi_item import migrate_multi_item_columns
 from backend.core.migrations.medical_store_defaults import seed_medical_store_defaults
 from backend.database import Base
 from backend.core.models.business_profile import BusinessProfile  # noqa: F401
@@ -105,6 +106,41 @@ def test_fresh_migrations_create_pharmacy_business_and_default_branches(tmp_path
         ("PharmaHub", "Main"),
     ]
     connection.close()
+    engine.dispose()
+
+
+def test_multi_item_migration_is_repeatable_and_preserves_rows(tmp_path):
+    engine = create_engine(f"sqlite:///{tmp_path / 'multi-item.sqlite'}")
+    with engine.begin() as connection:
+        connection.exec_driver_sql(
+            "CREATE TABLE sales (id INTEGER PRIMARY KEY, medicine_id INTEGER, quantity INTEGER)"
+        )
+        connection.exec_driver_sql(
+            "INSERT INTO sales VALUES (1, 9, 2)"
+        )
+        connection.exec_driver_sql(
+            "CREATE TABLE supply_orders (id INTEGER PRIMARY KEY, medicine_id INTEGER)"
+        )
+        connection.exec_driver_sql(
+            "INSERT INTO supply_orders VALUES (4, 9)"
+        )
+
+    migrate_multi_item_columns(engine)
+    migrate_multi_item_columns(engine)
+
+    with engine.connect() as connection:
+        assert connection.exec_driver_sql(
+            "SELECT id, medicine_id, transaction_id FROM sales"
+        ).fetchall() == [(1, 9, None)]
+        assert connection.exec_driver_sql(
+            "SELECT id, medicine_id, group_id FROM supply_orders"
+        ).fetchall() == [(4, 9, None)]
+        assert "ix_sales_transaction_id" in {
+            index["name"] for index in __import__("sqlalchemy").inspect(connection).get_indexes("sales")
+        }
+        assert "ix_supply_orders_group_id" in {
+            index["name"] for index in __import__("sqlalchemy").inspect(connection).get_indexes("supply_orders")
+        }
     engine.dispose()
 
 

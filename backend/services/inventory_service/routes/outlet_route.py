@@ -76,7 +76,7 @@ def get_outlets():
 
 @outlet_bp.route("/warehouses", methods=["GET"])
 @token_required
-@role_required(["admin"])
+@role_required(["admin", "pharmacist"])
 def get_source_warehouses():
     db = SessionLocal()
     try:
@@ -86,6 +86,7 @@ def get_source_warehouses():
         warehouses = db.query(Outlet).filter(
             Outlet.business_id == user.business_id,
             func.lower(func.coalesce(Outlet.type, "")) == "warehouse",
+            Outlet.name.in_(["MedSupply Central", "PharmaHub"]),
         ).order_by(Outlet.id).all()
         return jsonify([{
             "id": outlet.id,

@@ -432,6 +432,13 @@ def test_supply_order_lifecycle_and_role_access(api, tenants, db, monkeypatch):
     assert {item["name"] for item in warehouse_options.json} == {
         "MedSupply Central", "PharmaHub",
     }
+    pharmacist_warehouse_options = api.get(
+        "/outlet/warehouses", headers=pharmacist_headers
+    )
+    assert pharmacist_warehouse_options.status_code == 200
+    assert {item["name"] for item in pharmacist_warehouse_options.json} == {
+        "MedSupply Central", "PharmaHub",
+    }
 
     converted_finance_login = login(api, legacy_finance.username)
     assert converted_finance_login.status_code == 200
@@ -522,6 +529,185 @@ def test_supply_order_lifecycle_and_role_access(api, tenants, db, monkeypatch):
     assert db.query(SupplyOrder).filter_by(id=order_id).one().status == "delivered"
 
 
+def test_multi_item_sale_is_atomic_and_reported_as_one_transaction(api, tenants, db):
+    from backend.services.inventory_service.models.batch import Batch
+
+    business = tenants["businesses"][0]
+    outlet = tenants["outlets"][0]
+    first = tenants["products"][0]
+    second = Product(
+        name="Second medicine",
+        price=20,
+        cost_price=8,
+        sku="SECOND",
+        business_id=business.id,
+    )
+    db.add(second)
+    db.flush()
+    db.add_all([
+        Batch(
+            medicine_id=first.id,
+            batch_number="MULTI-1",
+            expiry_date=datetime.date(2099, 12, 31),
+            quantity=12,
+            outlet_id=outlet.id,
+        ),
+        Batch(
+            medicine_id=second.id,
+            batch_number="MULTI-2",
+            expiry_date=datetime.date(2099, 12, 31),
+            quantity=7,
+            outlet_id=outlet.id,
+        ),
+    ])
+    db.commit()
+
+    headers = auth(login(api, tenants["users"][0].username).json["token"])
+    response = api.post("/sales/sell", headers=headers, json={
+        "outlet_id": outlet.id,
+        "items": [
+            {"medicine_id": first.id, "quantity": 3},
+            {"medicine_id": second.id, "quantity": 4},
+        ],
+    })
+    assert response.status_code == 200
+    invoice = response.json["invoice"]
+    assert invoice["total_price"] == 116
+    assert [item["medicine_name"] for item in invoice["items"]] == [
+        first.name, second.name,
+    ]
+    assert len(invoice["items"]) == 2
+
+    db.expire_all()
+    transaction_id = invoice["transaction_id"]
+    rows = db.query(Sale).filter_by(transaction_id=transaction_id).order_by(Sale.id).all()
+    assert [row.quantity for row in rows] == [3, 4]
+    assert [row.total_price for row in rows] == [36, 80]
+    assert api.get("/report/sales-count", headers=headers).json["total_sales"] == 1
+
+    insufficient = api.post("/sales/sell", headers=headers, json={
+        "outlet_id": outlet.id,
+        "items": [
+            {"medicine_id": first.id, "quantity": 1},
+            {"medicine_id": second.id, "quantity": 20},
+        ],
+    })
+    assert insufficient.status_code == 400
+    assert "Not enough stock" in insufficient.json["error"]
+    assert db.query(Sale).filter_by(transaction_id=transaction_id).count() == 2
+    assert db.query(Batch).filter_by(
+        outlet_id=outlet.id, medicine_id=first.id
+    ).one().quantity == 9
+    assert db.query(Batch).filter_by(
+        outlet_id=outlet.id, medicine_id=second.id
+    ).one().quantity == 3
+
+
+def test_multi_item_supply_requests_and_admin_orders_share_a_group(api, tenants, db):
+    from backend.services.inventory_service.models.supply_order import SupplyOrder
+
+    business = tenants["businesses"][0]
+    outlet = tenants["outlets"][0]
+    first = tenants["products"][0]
+    second = Product(
+        name="Order second medicine",
+        price=15,
+        cost_price=6,
+        sku="ORDER-SECOND",
+        business_id=business.id,
+    )
+    source = Outlet(
+        name="Multi-item warehouse",
+        location="Central",
+        type="warehouse",
+        business_id=business.id,
+    )
+    pharma_hub = Outlet(
+        name="PharmaHub",
+        location="Main",
+        type="warehouse",
+        business_id=business.id,
+    )
+    db.add_all([second, source, pharma_hub])
+    db.flush()
+    pharmacist = User(
+        username="multi_order_pharmacist",
+        password=bcrypt.hashpw(b"pass", bcrypt.gensalt(rounds=4)).decode(),
+        role="pharmacist",
+        outlet_id=outlet.id,
+        business_id=business.id,
+    )
+    warehouse = User(
+        username="multi_order_warehouse",
+        password=bcrypt.hashpw(b"pass", bcrypt.gensalt(rounds=4)).decode(),
+        role="warehouse",
+        outlet_id=source.id,
+        business_id=business.id,
+    )
+    pharma_hub_manager = User(
+        username="PharmaHub",
+        password=bcrypt.hashpw(b"pass", bcrypt.gensalt(rounds=4)).decode(),
+        role="warehouse",
+        outlet_id=pharma_hub.id,
+        business_id=business.id,
+    )
+    db.add_all([pharmacist, warehouse, pharma_hub_manager])
+    db.commit()
+
+    admin_headers = auth(login(api, tenants["users"][0].username).json["token"])
+    pharmacist_headers = auth(login(api, pharmacist.username).json["token"])
+    warehouse_headers = auth(login(api, warehouse.username).json["token"])
+    pharma_hub_headers = auth(login(api, pharma_hub_manager.username).json["token"])
+
+    admin_response = api.post("/orders", headers=admin_headers, json={
+        "outlet_id": outlet.id,
+        "source_outlet_id": source.id,
+        "items": [
+            {"medicine_id": first.id, "quantity": 8},
+            {"medicine_id": second.id, "quantity": 12},
+        ],
+    })
+    assert admin_response.status_code == 201
+    assert len(admin_response.json["orders"]) == 2
+    assert admin_response.json["order"]["group_id"] == admin_response.json["group_id"]
+    assert {row["medicine_id"] for row in admin_response.json["orders"]} == {
+        first.id, second.id,
+    }
+
+    request_response = api.post("/orders/request", headers=pharmacist_headers, json={
+        "source_outlet_id": source.id,
+        "items": [
+            {"medicine_id": first.id, "quantity": 5},
+            {"medicine_id": second.id, "quantity": 7},
+        ],
+        "message": "Please send both medicines.",
+    })
+    assert request_response.status_code == 201
+    assert len(request_response.json["orders"]) == 2
+    assert all(row["source_outlet_id"] == source.id for row in request_response.json["orders"])
+    request_group = request_response.json["group_id"]
+    assert db.query(SupplyOrder).filter_by(group_id=request_group).count() == 2
+
+    warehouse_orders = api.get("/orders", headers=warehouse_headers).json["orders"]
+    assert {order["group_id"] for order in warehouse_orders} == {
+        admin_response.json["group_id"], request_group,
+    }
+    pharma_hub_orders = api.get(
+        "/orders", headers=pharma_hub_headers
+    ).json["orders"]
+    assert request_group not in {
+        order["group_id"] for order in pharma_hub_orders
+    }
+    assert all(order["status"] in {"sent", "requested"} for order in warehouse_orders)
+
+    invalid_source = api.post("/orders/request", headers=pharmacist_headers, json={
+        "source_outlet_id": outlet.id,
+        "items": [{"medicine_id": first.id, "quantity": 1}],
+    })
+    assert invalid_source.status_code == 404
+    assert invalid_source.json["error"] == "Source warehouse not found"
+
+
 def test_ai_chat_and_demand_prediction_are_tenant_and_outlet_scoped(api, tenants, db, monkeypatch):
     from backend.services.ai_service.modules import demand_prediction
     token_a = login(api, tenants["users"][0].username).json["token"]
@@ -569,6 +755,11 @@ def test_ai_chat_and_demand_prediction_are_tenant_and_outlet_scoped(api, tenants
     assert not any(item["medicine"] == "Product B" for item in replenish_b)
     assert api.get(f"/ai/predict/{product_b.id}", headers=headers_a).status_code == 404
 
+    no_history = api.get(f"/ai/predict/{product_a.id}", headers=headers_a)
+    assert no_history.status_code == 200
+    assert no_history.json["predicted_demand"] is None
+    assert no_history.json["status"] == "insufficient_data"
+
     # Legacy/inconsistent sales rows are also excluded unless both parent
     # medicine and outlet belong to the authenticated business.
     now = datetime.datetime.now(datetime.timezone.utc)
@@ -583,8 +774,10 @@ def test_ai_chat_and_demand_prediction_are_tenant_and_outlet_scoped(api, tenants
     monkeypatch.setattr(demand_prediction, "HAS_ML", False)
     predicted = api.get(f"/ai/predict/{product_a.id}", headers=headers_a)
     assert predicted.status_code == 200
-    assert predicted.json["predicted_demand"] is None
-    assert predicted.json["status"] == "insufficient_data"
+    assert predicted.json["predicted_demand"] == 12
+    assert predicted.json["status"] == "limited_estimate"
+    assert predicted.json["method"] == "available_sales_average"
+    assert predicted.json["observations"] == 3
 
     # A non-admin in A sees only their assigned outlet, even within that business.
     second_outlet = Outlet(name="A other outlet", business_id=tenants["businesses"][0].id)

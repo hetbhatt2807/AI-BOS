@@ -7,6 +7,7 @@ class SupplyOrder(Base):
     __tablename__ = "supply_orders"
     __table_args__ = (
         Index("ix_supply_orders_business_status", "business_id", "status"),
+        Index("ix_supply_orders_group_id", "group_id"),
     )
 
     id = Column(Integer, primary_key=True)
@@ -23,6 +24,7 @@ class SupplyOrder(Base):
     batch_number = Column(String(100))
     expiry_date = Column(Date)
     delivered_at = Column(DateTime)
+    group_id = Column(String(36), nullable=True)
     created_at = Column(DateTime, nullable=False, server_default=func.now())
     updated_at = Column(DateTime, nullable=False, server_default=func.now(), onupdate=func.now())
 

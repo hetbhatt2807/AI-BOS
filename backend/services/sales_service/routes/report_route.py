@@ -10,7 +10,7 @@ from backend.shared.utils.business_context import authorized_outlet, load_busine
 from backend.shared.utils.role_middleware import role_required
 
 report_bp = Blueprint("report", __name__)
-REPORT_ROLES = ["admin", "finance", "pharmacist", "warehouse"]
+REPORT_ROLES = ["admin", "pharmacist"]
 
 
 def _context_and_outlet(db):

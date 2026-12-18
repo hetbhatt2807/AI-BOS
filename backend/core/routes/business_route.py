@@ -5,6 +5,7 @@ from backend.core.models.business_profile import BusinessProfile
 from backend.shared.utils.auth_middleware import token_required
 from backend.shared.utils.role_middleware import role_required
 from backend.shared.utils.business_context import load_business_context
+from backend.industries import industry_registry
 
 business_bp = Blueprint("business", __name__)
 
@@ -47,6 +48,8 @@ def save_business_profile():
         return jsonify({"error": "business_name is required"}), 400
     if not industry:
         return jsonify({"error": "industry is required"}), 400
+    if industry_registry.get(industry) is None:
+        return jsonify({"error": "Unsupported industry. See GET /industries for registered modules."}), 400
     if len(business_name) > 150:
         return jsonify({"error": "business_name must be 150 characters or fewer"}), 400
     if len(industry) > 80:

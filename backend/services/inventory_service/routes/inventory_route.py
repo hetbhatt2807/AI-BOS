@@ -8,6 +8,7 @@ from backend.services.inventory_service.models.outlet import Outlet
 from backend.shared.utils.auth_middleware import token_required
 from backend.shared.utils.business_context import authorized_outlet, load_business_context
 from backend.shared.utils.role_middleware import role_required
+from backend.services.notification_service.sms import notify_if_stock_is_low
 
 inventory_bp = Blueprint("inventory", __name__)
 MOVEMENT_TYPES = {"PURCHASE", "SALE", "SALE_RETURN", "PURCHASE_RETURN", "ADJUSTMENT_IN", "ADJUSTMENT_OUT", "TRANSFER_IN", "TRANSFER_OUT", "OPENING_STOCK"}
@@ -30,7 +31,7 @@ def _item_json(item):
 
 @inventory_bp.route("/initialize", methods=["POST"])
 @token_required
-@role_required(["admin", "warehouse"])
+@role_required(["admin", "warehouse", "pharmacist"])
 def initialize_inventory():
     data = request.get_json(silent=True) or {}
     db = SessionLocal()
@@ -101,7 +102,8 @@ def inventory_outlet(outlet_id):
     try:
         user, error = load_business_context(db)
         if error: return error
-        if not authorized_outlet(db, user, outlet_id): return jsonify({"error": "Outlet not found"}), 404
+        outlet = authorized_outlet(db, user, outlet_id)
+        if not outlet: return jsonify({"error": "Outlet not found"}), 404
         rows = db.query(Inventory).join(Product, Product.id == Inventory.product_id).filter(
             Inventory.business_id == user.business_id,
             Inventory.outlet_id == outlet_id,
@@ -113,7 +115,7 @@ def inventory_outlet(outlet_id):
 
 @inventory_bp.route("/adjust/<int:product_id>", methods=["PUT"])
 @token_required
-@role_required(["admin", "warehouse"])
+@role_required(["admin", "warehouse", "pharmacist"])
 def adjust_inventory(product_id):
     data = request.get_json(silent=True) or {}
     qty, movement_type = data.get("quantity"), data.get("movement_type")
@@ -124,7 +126,8 @@ def adjust_inventory(product_id):
     try:
         user, error = load_business_context(db)
         if error: return error
-        if not authorized_outlet(db, user, outlet_id): return jsonify({"error": "Outlet not found"}), 404
+        outlet = authorized_outlet(db, user, outlet_id)
+        if not outlet: return jsonify({"error": "Outlet not found"}), 404
         item = db.query(Inventory).join(Product, Product.id == Inventory.product_id).filter(
             Inventory.business_id == user.business_id,
             Inventory.outlet_id == outlet_id,
@@ -138,6 +141,22 @@ def adjust_inventory(product_id):
         item.quantity = new
         db.add(_record(user.business_id, outlet_id, product_id, movement_type, qty, previous, new, user.id, data.get("notes")))
         db.commit()
+        if movement_type == "ADJUSTMENT_OUT":
+            product = db.query(Product).filter(Product.id == product_id, Product.business_id == user.business_id).first()
+            configured_levels = [
+                level for level in (
+                    product.reorder_level if product else None,
+                    product.minimum_stock if product else None,
+                    item.reorder_level,
+                ) if type(level) is int and level > 0
+            ]
+            if configured_levels:
+                notify_if_stock_is_low(
+                    medicine_name=product.name if product else f"Medicine {product_id}",
+                    outlet_name=outlet.name,
+                    current_stock=new,
+                    reorder_level=max(configured_levels),
+                )
         return jsonify({"inventory": _item_json(item)})
     except Exception:
         db.rollback(); raise

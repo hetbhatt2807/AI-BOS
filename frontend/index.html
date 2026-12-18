@@ -49,19 +49,16 @@
         </div>
 
         <div id="authOutletGroup" class="form-group mt-3 hidden">
-          <label for="authOutletSelect">Select Store / Outlet *</label>
+          <label for="authOutletSelect">Outlet name *</label>
           <select id="authOutletSelect" class="form-control">
-            <option value="all">All Outlets </option>
+            <option value="">Loading pharmacy branches...</option>
           </select>
         </div>
 
         <div id="authRoleGroup" class="form-group mt-3 hidden">
-          <label for="authRole">Assign User Role *</label>
+          <label for="authRole">Your role *</label>
           <select id="authRole" class="form-control">
-            <option value="pharmacist">Pharmacist (Store Billing & Sales)</option>
-            <option value="admin">Admin (Full Operations Access)</option>
-            <option value="warehouse">Warehouse Manager (Batches & Inventory)</option>
-            <option value="finance">Finance Manager (Reports & Analytics)</option>
+            <option value="pharmacist">Pharmacist</option>
           </select>
         </div>
 
@@ -91,13 +88,17 @@
         </div>
         <div class="outlet-selector-wrapper">
           <label for="currentOutletSelect">Active Outlet:</label>
-          <select id="currentOutletSelect" class="outlet-select" onchange="refreshAllData()">
+          <select id="currentOutletSelect" class="outlet-select">
             <option value="">No Outlets Available</option>
           </select>
         </div>
       </div>
 
       <div class="header-right">
+        <div class="data-refresh-control">
+          <span id="lastRefreshDisplay" class="text-muted fs-sm">Live data</span>
+          <button id="refreshDataBtn" class="btn btn-secondary btn-sm" type="button" onclick="refreshAllData()" title="Refresh sales, stock, and alerts">↻ Refresh</button>
+        </div>
         <div id="systemStatusBadge" class="status-badge connected">
           <span class="status-dot"></span>
           <span id="systemStatusText">API Online</span>
@@ -136,6 +137,9 @@
           <button class="nav-item" data-tab="ai-hub">
             <span class="nav-icon">🤖</span> AI-BOS Intelligence Hub
           </button>
+          <button class="nav-item" data-tab="orders">
+            <span class="nav-icon">📦</span> Supply Orders
+          </button>
         </nav>
 
         <div class="sidebar-footer">
@@ -157,6 +161,7 @@
 
         <!-- TAB 1: DASHBOARD OVERVIEW -->
         <section id="tab-dashboard" class="tab-pane active">
+          <div id="standardDashboard">
           <div class="page-header">
             <h2>AI-BOS Operations Dashboard</h2>
             <p>Live financial performance, stock health, and transactions monitor.</p>
@@ -228,12 +233,103 @@
           <div class="glass-panel card mt-6 border-amber">
             <div class="card-header">
               <h3>⚡ AI Low-Stock & Replenishment Alerts</h3>
+              <span id="smsNotificationStatus" class="badge badge-warning hidden">SMS provider setup required</span>
               <button class="btn btn-secondary btn-sm" onclick="switchTab('ai-hub')">View All AI Insights →</button>
             </div>
             <div id="dashboardReplenishmentAlerts" class="table-responsive">
               <p class="text-success p-3">✅ All stock levels are clear!</p>
             </div>
           </div>
+          </div>
+
+          <div id="warehouseDashboard" class="hidden">
+            <div class="page-header">
+              <h2>Warehouse Supply Dashboard</h2>
+              <p>See which outlets need stock and the recommended quantity to supply.</p>
+            </div>
+
+            <div class="kpi-grid">
+              <div class="kpi-card glass-panel glow-cyan">
+                <div class="kpi-icon">📦</div>
+                <div class="kpi-data">
+                  <span class="kpi-title">Items to Supply</span>
+                  <span class="kpi-value" id="warehouseSupplyCount">0</span>
+                </div>
+              </div>
+              <div class="kpi-card glass-panel glow-indigo">
+                <div class="kpi-icon">🏪</div>
+                <div class="kpi-data">
+                  <span class="kpi-title">Outlets to Supply</span>
+                  <span class="kpi-value" id="warehouseOutletCount">0</span>
+                </div>
+              </div>
+              <div class="kpi-card glass-panel glow-amber">
+                <div class="kpi-icon">🔢</div>
+                <div class="kpi-data">
+                  <span class="kpi-title">Total Units Recommended</span>
+                  <span class="kpi-value" id="warehouseUnitCount">0</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="glass-panel card mt-6">
+              <div class="card-header">
+                <h3>Where to Supply & How Much</h3>
+                <span class="badge badge-primary">Live Stock Recommendations</span>
+              </div>
+              <div id="warehouseSupplyRecommendations" class="table-responsive">
+                <p class="text-success p-3">All outlets are stocked to their current targets.</p>
+              </div>
+            </div>
+
+            <div class="glass-panel card mt-6">
+              <div class="card-header">
+                <h3>Order Inbox & Delivery Tracking</h3>
+                <span class="badge badge-primary">Messages from Pharmacists and Admin</span>
+              </div>
+              <div id="warehouseOrdersTable" class="table-responsive">
+                <p class="text-muted p-3">Loading supply orders...</p>
+              </div>
+            </div>
+          </div>
+
+          <div id="pharmacistDashboard" class="hidden">
+            <div class="page-header">
+              <h2>Pharmacy Outlet Dashboard</h2>
+              <p>Request replenishment from the Warehouse Manager and track each delivery.</p>
+            </div>
+
+            <div class="grid-2">
+              <form id="pharmacistOrderForm" class="glass-panel card" onsubmit="handlePharmacistOrderSubmit(event)">
+                <h3>Request New Stock</h3>
+                <p class="text-muted fs-sm mt-2">Your request is sent directly to the Warehouse Manager for this outlet.</p>
+                <div class="form-group mt-3">
+                  <label for="pharmacistOrderMedicine">Medicine *</label>
+                  <select id="pharmacistOrderMedicine" class="form-control" required></select>
+                </div>
+                <div class="form-group mt-3">
+                  <label for="pharmacistOrderQuantity">Quantity *</label>
+                  <input id="pharmacistOrderQuantity" class="form-control" type="number" min="1" step="1" required>
+                </div>
+                <div class="form-group mt-3">
+                  <label for="pharmacistOrderMessage">Message to Warehouse</label>
+                  <textarea id="pharmacistOrderMessage" class="form-control" rows="3" maxlength="500" placeholder="Add urgency or delivery instructions"></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary mt-4">Send Order Request</button>
+              </form>
+
+              <div class="glass-panel card">
+                <div class="card-header">
+                  <h3>My Outlet Orders</h3>
+                  <button class="btn btn-secondary btn-sm" type="button" onclick="fetchOrders()">↻ Refresh</button>
+                </div>
+                <div id="pharmacistOrdersTable" class="table-responsive">
+                  <p class="text-muted p-3">Loading order tracking...</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
         </section>
 
         <!-- TAB 2: POS BILLING COUNTER -->
@@ -300,7 +396,7 @@
                 </div>
 
                 <button type="submit" id="posSubmitBtn" class="btn btn-success btn-block mt-4 btn-lg">
-                  ✅ Complete Checkout & Print Invoice
+                  ✅ Complete Checkout
                 </button>
               </form>
             </div>
@@ -386,6 +482,52 @@
           </div>
         </section>
 
+        <!-- SUPPLY ORDER MANAGEMENT (ADMIN) -->
+        <section id="tab-orders" class="tab-pane">
+          <div class="page-header">
+            <h2>Supply Order Management</h2>
+            <p>Send orders to the warehouse, review requests, and confirm delivery before outlet stock is added.</p>
+          </div>
+          <div id="adminOrderSmsNotice" class="alert alert-warning hidden mb-3">
+            SMS alerts are not configured. Configure the admin phone and SMS webhook in the local environment to receive order updates.
+          </div>
+          <div class="grid-2">
+            <form id="adminSupplyOrderForm" class="glass-panel card" onsubmit="handleAdminOrderSubmit(event)">
+              <h3>Send New Order to Warehouse</h3>
+              <div class="form-group mt-3">
+                <label for="adminOrderMedicine">Medicine *</label>
+                <select id="adminOrderMedicine" class="form-control" required></select>
+              </div>
+              <div class="form-group mt-3">
+                <label for="adminOrderOutlet">Destination Outlet *</label>
+                <select id="adminOrderOutlet" class="form-control" required></select>
+              </div>
+              <div class="form-group mt-3">
+                <label for="adminOrderSource">Source Warehouse *</label>
+                <select id="adminOrderSource" class="form-control" required></select>
+              </div>
+              <div class="form-group mt-3">
+                <label for="adminOrderQuantity">Quantity *</label>
+                <input id="adminOrderQuantity" class="form-control" type="number" min="1" step="1" required>
+              </div>
+              <div class="form-group mt-3">
+                <label for="adminOrderMessage">Message to Warehouse</label>
+                <textarea id="adminOrderMessage" class="form-control" rows="3" maxlength="500" placeholder="Add order instructions"></textarea>
+              </div>
+              <button type="submit" class="btn btn-primary mt-4">Send Order</button>
+            </form>
+            <div class="glass-panel card">
+              <div class="card-header">
+                <h3>All Supply Orders</h3>
+                <button class="btn btn-secondary btn-sm" type="button" onclick="fetchOrders()">↻ Refresh</button>
+              </div>
+              <div id="adminOrdersTable" class="table-responsive">
+                <p class="text-muted p-3">Loading supply orders...</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <!-- TAB 5: EXECUTIVE REPORTS -->
         <section id="tab-reports" class="tab-pane">
           <div class="page-header">
@@ -424,13 +566,13 @@
         <!-- TAB 6: MEDS AI OPERATIONS HUB -->
         <section id="tab-ai-hub" class="tab-pane">
           <div class="page-header">
-            <h2>🤖 AI-BOS Intelligence Hub</h2>
-            <p>Demand forecasting, fraud & anomaly detection, and conversational AI assistant.</p>
+            <h2 id="aiHubTitle">🤖 AI-BOS Intelligence Hub</h2>
+            <p id="aiHubDescription">Demand forecasting, fraud & anomaly detection, and conversational AI assistant.</p>
           </div>
 
           <div class="ai-hub-grid">
             <!-- AI Conversational Assistant -->
-            <div class="glass-panel ai-chat-card flex-2">
+            <div id="aiChatCard" class="glass-panel ai-chat-card flex-2">
               <div class="card-header">
                 <h3>💬 AI-BOS Business Assistant</h3>
                 <span class="badge badge-cyan">LLM & Live DB Engine</span>
@@ -460,7 +602,7 @@
               </div>
 
               <!-- Fraud & Anomaly Detection Widget -->
-              <div class="glass-panel card mt-4">
+              <div id="aiAnomalyCard" class="glass-panel card mt-4">
                 <h3>🚨 Anomaly & Fraud Detection</h3>
                 <p class="text-muted fs-sm">Isolation Forest ML model analyzing transaction log for price/quantity outliers.</p>
                 <button class="btn btn-warning btn-block mt-2" onclick="runAIAnomalyDetection()">Run Anomaly Scan</button>
@@ -470,7 +612,7 @@
           </div>
 
           <!-- Full AI Replenishment Table -->
-          <div class="glass-panel card mt-6">
+          <div id="aiReplenishmentPanel" class="glass-panel card mt-6">
             <div class="card-header">
               <h3>📦 Automated AI Stock Replenishment Recommendations</h3>
               <button class="btn btn-secondary btn-sm" onclick="loadAIReplenishment()">Refresh Suggestions</button>
@@ -524,6 +666,11 @@
               <option value="Ointment">Ointment</option>
               <option value="Equipment">Equipment</option>
             </select>
+          </div>
+          <div class="form-group mt-2">
+            <label for="medReorderLevel">Low-stock alert at (units) *</label>
+            <input type="number" id="medReorderLevel" class="form-control" min="0" step="1" value="10" required>
+            <small class="text-muted">The dashboard alerts when sellable stock reaches this level.</small>
           </div>
         </div>
         <div class="modal-footer">
@@ -595,7 +742,6 @@
             <label for="outletType">Outlet Type *</label>
             <select id="outletType" class="form-control" required>
               <option value="store">Retail Store</option>
-              <option value="warehouse">Central Warehouse</option>
               <option value="hospital">Hospital Pharmacy</option>
             </select>
           </div>
@@ -643,18 +789,16 @@
   </div>
 
   <!-- INVOICE PREVIEW MODAL -->
-  <div id="invoiceModal" class="modal-overlay">
+  <div id="invoiceModal" class="modal-overlay" onclick="closeInvoiceModal(event)">
     <div class="modal-content glass-panel invoice-modal">
       <div class="modal-header">
         <h3>🧾 Business Tax Invoice</h3>
-        <button class="modal-close" onclick="closeModal('invoiceModal')">✕</button>
       </div>
       <div class="modal-body" id="invoiceModalBody">
         <!-- Dynamic invoice content rendered here -->
       </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" onclick="closeModal('invoiceModal')">Close</button>
-        <button type="button" class="btn btn-primary" onclick="window.print()">🖨️ Print Receipt</button>
+      <div class="modal-footer invoice-print-controls">
+        <button type="button" class="btn btn-primary" onclick="printInvoice()">🖨️ Print Bill</button>
       </div>
     </div>
   </div>

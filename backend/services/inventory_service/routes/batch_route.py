@@ -15,7 +15,7 @@ batch_bp = Blueprint("batch", __name__)
 
 @batch_bp.route("/add", methods=["POST"])
 @token_required
-@role_required(["admin", "warehouse"])
+@role_required(["admin", "warehouse", "pharmacist"])
 def add_batch():
     data = request.get_json(silent=True)
     if not isinstance(data, dict):

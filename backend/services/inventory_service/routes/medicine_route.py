@@ -26,6 +26,12 @@ def add_medicine():
         return jsonify({"error": "Medicine name is required"}), 400
     if price < 0 or cost_price < 0:
         return jsonify({"error": "Prices cannot be negative"}), 400
+    reorder_level = data.get("reorder_level", 10)
+    minimum_stock = data.get("minimum_stock")
+    if type(reorder_level) is not int or reorder_level < 0:
+        return jsonify({"error": "reorder_level must be a non-negative integer"}), 400
+    if minimum_stock is not None and (type(minimum_stock) is not int or minimum_stock < 0):
+        return jsonify({"error": "minimum_stock must be a non-negative integer"}), 400
     db = SessionLocal()
     try:
         user, error = load_business_context(db)
@@ -38,6 +44,8 @@ def add_medicine():
             cost_price=cost_price,
             category=data.get("category"),
             unit=data.get("unit") if isinstance(data.get("unit"), str) and data.get("unit").strip() else "unit",
+            reorder_level=reorder_level,
+            minimum_stock=minimum_stock,
             business_id=user.business_id,
         )
         db.add(new_med)
@@ -65,7 +73,42 @@ def get_all_medicines():
             "description": m.description,
             "price": m.price,
             "cost_price": m.cost_price,
-            "category": m.category
+            "category": m.category,
+            "reorder_level": m.reorder_level,
+            "minimum_stock": m.minimum_stock,
         } for m in meds])
+    finally:
+        db.close()
+
+
+@medicine_bp.route("/<int:medicine_id>/reorder-level", methods=["PUT"])
+@token_required
+@role_required(["admin", "warehouse", "pharmacist"])
+def update_reorder_level(medicine_id):
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "Request body must be a JSON object"}), 400
+    reorder_level = data.get("reorder_level")
+    if type(reorder_level) is not int or reorder_level < 0:
+        return jsonify({"error": "reorder_level must be a non-negative integer"}), 400
+
+    db = SessionLocal()
+    try:
+        user, error = load_business_context(db)
+        if error:
+            return error
+        medicine = db.query(Medicine).filter(
+            Medicine.id == medicine_id,
+            Medicine.business_id == user.business_id,
+        ).first()
+        if not medicine:
+            return jsonify({"error": "Medicine not found"}), 404
+        medicine.reorder_level = reorder_level
+        db.commit()
+        return jsonify({"message": "Low-stock alert level updated", "medicine_id": medicine.id,
+                        "reorder_level": medicine.reorder_level})
+    except Exception:
+        db.rollback()
+        raise
     finally:
         db.close()

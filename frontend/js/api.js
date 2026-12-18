@@ -4,7 +4,18 @@ const API_BASE_URL = (window.location.port === '5000' || window.location.host.in
   : 'http://localhost:5000';
 
 let authToken = localStorage.getItem('meds_jwt_token') || null;
-let currentUser = JSON.parse(localStorage.getItem('meds_user_info') || 'null');
+let currentUser = null;
+try {
+  currentUser = JSON.parse(localStorage.getItem('meds_user_info') || 'null');
+} catch (error) {
+  localStorage.removeItem('meds_user_info');
+}
+if (!authToken || !currentUser || typeof currentUser !== 'object') {
+  authToken = null;
+  currentUser = null;
+  localStorage.removeItem('meds_jwt_token');
+  localStorage.removeItem('meds_user_info');
+}
 
 // Toast Notification Engine
 function showToast(message, type = 'info') {
@@ -26,7 +37,7 @@ function showToast(message, type = 'info') {
 // Authenticated Fetch Wrapper
 async function apiCall(endpoint, method = 'GET', body = null) {
   // If not logged in, don't execute protected API calls silently
-  if (!authToken && endpoint !== '/auth/login' && endpoint !== '/auth/register' && endpoint !== '/outlet/public-list' && endpoint !== '/') {
+  if (!authToken && endpoint !== '/auth/login' && endpoint !== '/auth/register' && endpoint !== '/auth/registration-options' && endpoint !== '/outlet/public-list' && endpoint !== '/') {
     return { success: false, error: 'Authentication required' };
   }
 

@@ -4,12 +4,27 @@ let appState = {
   authMode: 'login',
   medicines: [],
   batches: [],
+  replenishment: [],
+  replenishmentError: null,
+  smsConfigured: false,
   outlets: [],
+  warehouses: [],
   customers: [],
   sales: [],
+  orders: [],
+  ordersError: null,
+  refreshPromise: null,
+  lastRefreshAt: 0,
+  lowStockKeys: new Set(),
   revenueChart: null,
   outletChart: null,
   topMedsChart: null
+};
+
+const ROLE_TABS = {
+  admin: ['dashboard', 'pos', 'inventory', 'outlets', 'reports', 'ai-hub', 'orders'],
+  warehouse: ['dashboard'],
+  pharmacist: ['dashboard', 'pos', 'inventory', 'reports', 'ai-hub']
 };
 
 // ==================== INITIALIZATION ====================
@@ -18,6 +33,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   initAuthState();
   await checkBackendHealth();
   await loadPublicOutlets();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && Date.now() - appState.lastRefreshAt > 30000) {
+      refreshAllData();
+    }
+  });
+  window.setInterval(() => {
+    if (document.visibilityState === 'visible' && authToken) refreshAllData();
+  }, 60000);
 });
 
 async function loadPublicOutlets() {
@@ -46,6 +69,8 @@ function setupNavigation() {
 }
 
 function switchTab(tabId) {
+  const allowedTabs = currentUser ? ROLE_TABS[currentUser.role] || [] : [];
+  if (!allowedTabs.includes(tabId)) return;
   appState.activeTab = tabId;
   
   // Update sidebar active state
@@ -65,6 +90,7 @@ function switchTab(tabId) {
   if (tabId === 'outlets') renderOutletsView();
   if (tabId === 'reports') renderReportsView();
   if (tabId === 'ai-hub') renderAIHubView();
+  if (tabId === 'orders') renderAdminOrdersView();
 }
 
 function showSubTab(subTabId, btnEl) {
@@ -91,6 +117,14 @@ function initAuthState() {
     authTabRegister.addEventListener('click', () => toggleAuthMode('register'));
   }
 
+  const outletSelect = document.getElementById('currentOutletSelect');
+  if (outletSelect) {
+    outletSelect.addEventListener('change', () => {
+      localStorage.setItem('meds_active_outlet', outletSelect.value);
+      refreshAllData();
+    });
+  }
+
   updateAuthGateUI();
 }
 
@@ -102,10 +136,60 @@ function updateAuthGateUI() {
   const nameDisp = document.getElementById('userNameDisplay');
   const roleDisp = document.getElementById('userRoleDisplay');
   const outletSelect = document.getElementById('currentOutletSelect');
+  const role = currentUser ? currentUser.role : 'admin';
+  const allowedTabs = ROLE_TABS[role] || [];
 
   if (currentUser && authToken) {
     if (landingScreen) landingScreen.classList.add('hidden');
     if (mainWrapper) mainWrapper.classList.remove('hidden');
+
+    document.querySelectorAll('.nav-item').forEach(item => {
+      item.classList.toggle('hidden', !allowedTabs.includes(item.getAttribute('data-tab')));
+    });
+    const dashboardNav = document.querySelector('.nav-item[data-tab="dashboard"]');
+    if (dashboardNav) {
+      const dashboardLabels = {
+        admin: ['📊', 'Operations Dashboard'],
+        warehouse: ['📦', 'Supply Dashboard'],
+        pharmacist: ['💊', 'Pharmacy Dashboard']
+      };
+      const label = dashboardLabels[role] || dashboardLabels.admin;
+      dashboardNav.innerHTML = `<span class="nav-icon">${label[0]}</span> ${label[1]}`;
+    }
+    const reportsNav = document.querySelector('.nav-item[data-tab="reports"]');
+    if (reportsNav) reportsNav.innerHTML = role === 'pharmacist'
+      ? '<span class="nav-icon">📈</span> Billing & Sales Analysis'
+      : '<span class="nav-icon">📈</span> Executive Reports';
+    const aiNav = document.querySelector('.nav-item[data-tab="ai-hub"]');
+    if (aiNav) aiNav.innerHTML = role === 'pharmacist'
+      ? '<span class="nav-icon">🤖</span> AI Sales Forecast'
+      : '<span class="nav-icon">🤖</span> AI-BOS Intelligence Hub';
+    const outletSelector = document.querySelector('.outlet-selector-wrapper');
+    if (outletSelector) outletSelector.classList.toggle('hidden', role === 'warehouse');
+    document.getElementById('standardDashboard').classList.toggle('hidden', role !== 'admin');
+    document.getElementById('warehouseDashboard').classList.toggle('hidden', role !== 'warehouse');
+    document.getElementById('pharmacistDashboard').classList.toggle('hidden', role !== 'pharmacist');
+    const aiChatCard = document.getElementById('aiChatCard');
+    const aiAnomalyCard = document.getElementById('aiAnomalyCard');
+    const aiReplenishmentPanel = document.getElementById('aiReplenishmentPanel');
+    const aiHubTitle = document.getElementById('aiHubTitle');
+    const aiHubDescription = document.getElementById('aiHubDescription');
+    if (aiChatCard) aiChatCard.classList.toggle('hidden', role === 'pharmacist');
+    if (aiAnomalyCard) aiAnomalyCard.classList.toggle('hidden', role === 'pharmacist');
+    if (aiReplenishmentPanel) aiReplenishmentPanel.classList.toggle('hidden', role === 'pharmacist');
+    if (aiHubTitle) aiHubTitle.innerText = role === 'pharmacist'
+      ? 'AI Sales Demand Forecast'
+      : 'AI-BOS Intelligence Hub';
+    if (aiHubDescription) aiHubDescription.innerText = role === 'pharmacist'
+      ? 'Use recent sales history to predict medicine demand.'
+      : 'Demand forecasting, fraud & anomaly detection, and conversational AI assistant.';
+    appState.activeTab = 'dashboard';
+    document.querySelectorAll('.nav-item').forEach(item => {
+      item.classList.toggle('active', item.getAttribute('data-tab') === 'dashboard');
+    });
+    document.querySelectorAll('.tab-pane').forEach(pane => {
+      pane.classList.toggle('active', pane.id === 'tab-dashboard');
+    });
     
     if (avatar) avatar.innerText = currentUser.username.charAt(0).toUpperCase();
     if (nameDisp) nameDisp.innerText = currentUser.username;
@@ -151,6 +235,8 @@ function toggleAuthMode(mode) {
   document.getElementById('authTabRegister').classList.toggle('active', mode === 'register');
   document.getElementById('authRoleGroup').classList.toggle('hidden', mode === 'login');
   document.getElementById('authOutletGroup').classList.toggle('hidden', mode === 'login');
+  document.getElementById('authPassword').setAttribute('autocomplete', mode === 'login' ? 'current-password' : 'new-password');
+  if (mode === 'register') loadRegistrationOptions();
   
   document.getElementById('authSubmitBtn').innerText = mode === 'login' ? '🚀 Enter Meds Operations Portal' : '✨ Register New Account';
 }
@@ -167,7 +253,7 @@ async function handleAuthSubmit(event) {
   
   const username = usernameInput ? usernameInput.value.trim() : '';
   const password = passwordInput ? passwordInput.value.trim() : '';
-  const role = document.getElementById('authRole') ? document.getElementById('authRole').value : 'admin';
+  const role = document.getElementById('authRole').value;
 
   if (!username || !password) {
     const errMsg = 'Please enter both username and password';
@@ -184,20 +270,23 @@ async function handleAuthSubmit(event) {
 
   try {
     if (appState.authMode === 'register') {
-      const selectedOutletVal = document.getElementById('authOutletSelect') ? document.getElementById('authOutletSelect').value : 'all';
-      const outlet_id = (selectedOutletVal && selectedOutletVal !== 'all') ? parseInt(selectedOutletVal) : null;
-
+      const selectedOutlet = document.getElementById('authOutletSelect').value;
+      const outlet_id = selectedOutlet ? Number(selectedOutlet) : null;
+      if (!outlet_id) {
+        setAuthError('Please select your outlet branch');
+        return;
+      }
       const res = await apiCall('/auth/register', 'POST', { username, password, role, outlet_id });
       if (res.success) {
-        showToast('Account created! Auto signing in...', 'success');
-        const loginRes = await apiCall('/auth/login', 'POST', { username, password });
+        showToast('Pharmacy account created. Signing you in...', 'success');
+        const loginRes = await apiCall('/auth/login', 'POST', { username, password, outlet_id });
         if (loginRes.success && loginRes.data.token) {
           authToken = loginRes.data.token;
           currentUser = loginRes.data.user || { username, role, outlet_id };
           localStorage.setItem('meds_jwt_token', authToken);
           localStorage.setItem('meds_user_info', JSON.stringify(currentUser));
           updateAuthGateUI();
-          showToast(`Welcome to Meds Operations, ${currentUser.username}!`, 'success');
+          showToast(`Welcome to AI-BOS, ${currentUser.username}!`, 'success');
         } else {
           toggleAuthMode('login');
         }
@@ -231,6 +320,52 @@ async function handleAuthSubmit(event) {
   }
 }
 
+async function loadRegistrationOptions() {
+  const outletSelect = document.getElementById('authOutletSelect');
+  const roleSelect = document.getElementById('authRole');
+  if (!outletSelect || !roleSelect) return;
+
+  outletSelect.innerHTML = '<option value="">Loading pharmacy branches...</option>';
+  const result = await apiCall('/auth/registration-options');
+  if (!result.success) {
+    outletSelect.innerHTML = '<option value="">Branches are unavailable</option>';
+    setAuthError(result.error || 'Could not load pharmacy branches');
+    return;
+  }
+
+  outletSelect.replaceChildren();
+  const branchPlaceholder = document.createElement('option');
+  branchPlaceholder.value = '';
+  branchPlaceholder.textContent = result.data.outlets.length ? 'Select an outlet branch' : 'No branches are configured';
+  outletSelect.appendChild(branchPlaceholder);
+  const outletGroup = document.createElement('optgroup');
+  outletGroup.label = 'Medical store outlets';
+  result.data.outlets.forEach(outlet => {
+    const option = document.createElement('option');
+    option.value = String(outlet.id);
+    option.textContent = outlet.label;
+    outletGroup.appendChild(option);
+  });
+  outletSelect.appendChild(outletGroup);
+  const warehouseGroup = document.createElement('optgroup');
+  warehouseGroup.label = 'Source warehouses';
+  result.data.warehouses.forEach(warehouse => {
+    const option = document.createElement('option');
+    option.value = String(warehouse.id);
+    option.textContent = warehouse.label;
+    warehouseGroup.appendChild(option);
+  });
+  outletSelect.appendChild(warehouseGroup);
+
+  roleSelect.replaceChildren();
+  result.data.roles.forEach(role => {
+    const option = document.createElement('option');
+    option.value = role.value;
+    option.textContent = role.label;
+    roleSelect.appendChild(option);
+  });
+}
+
 
 
 function logoutUser() {
@@ -245,23 +380,46 @@ function logoutUser() {
 // ==================== DATA FETCHING (STRICT LIVE DATA) ====================
 async function refreshAllData() {
   if (!authToken) return;
+  if (appState.refreshPromise) return appState.refreshPromise;
 
-  await Promise.all([
-    fetchOutlets(),
-    fetchMedicines(),
-    fetchBatches(),
-    fetchCustomers(),
-    fetchSalesHistory()
-  ]);
+  const refreshButton = document.getElementById('refreshDataBtn');
+  if (refreshButton) refreshButton.disabled = true;
+  appState.refreshPromise = (async () => {
+    const role = currentUser && currentUser.role;
+    if (role === 'warehouse') {
+      await Promise.all([fetchReplenishment(), fetchOrders()]);
+    } else if (role === 'pharmacist') {
+      await Promise.all([
+        fetchOutlets(), fetchMedicines(), fetchBatches(), fetchCustomers(),
+        fetchSalesHistory(), fetchOrders()
+      ]);
+      populateDropdowns();
+    } else {
+      await Promise.all([
+        fetchOutlets(), fetchMedicines(), fetchBatches(), fetchCustomers(),
+        fetchSalesHistory(), fetchReplenishment(), fetchOrders(), fetchWarehouses()
+      ]);
+      populateDropdowns();
+    }
+    appState.lastRefreshAt = Date.now();
+    const refreshLabel = document.getElementById('lastRefreshDisplay');
+    if (refreshLabel) refreshLabel.innerText = `Updated ${new Date(appState.lastRefreshAt).toLocaleTimeString()}`;
 
-  populateDropdowns();
+    if (appState.activeTab === 'dashboard') renderDashboard();
+    if (appState.activeTab === 'pos') renderPOSView();
+    if (appState.activeTab === 'inventory') renderInventoryView();
+    if (appState.activeTab === 'outlets') renderOutletsView();
+    if (appState.activeTab === 'reports') renderReportsView();
+    if (appState.activeTab === 'ai-hub') renderAIHubView();
+    if (appState.activeTab === 'orders') renderAdminOrdersView();
+  })();
 
-  if (appState.activeTab === 'dashboard') renderDashboard();
-  if (appState.activeTab === 'pos') renderPOSView();
-  if (appState.activeTab === 'inventory') renderInventoryView();
-  if (appState.activeTab === 'outlets') renderOutletsView();
-  if (appState.activeTab === 'reports') renderReportsView();
-  if (appState.activeTab === 'ai-hub') renderAIHubView();
+  try {
+    await appState.refreshPromise;
+  } finally {
+    appState.refreshPromise = null;
+    if (refreshButton) refreshButton.disabled = false;
+  }
 }
 
 async function fetchOutlets() {
@@ -271,6 +429,11 @@ async function fetchOutlets() {
   } else {
     appState.outlets = [];
   }
+}
+
+async function fetchWarehouses() {
+  const res = await apiCall('/outlet/warehouses');
+  appState.warehouses = res.success && Array.isArray(res.data) ? res.data : [];
 }
 
 async function fetchMedicines() {
@@ -322,6 +485,44 @@ async function fetchSalesHistory() {
   }
 }
 
+async function fetchOrders() {
+  const res = await apiCall('/orders');
+  if (!res.success || !res.data || !Array.isArray(res.data.orders)) {
+    appState.orders = [];
+    appState.ordersError = res.error || 'Unable to load order tracking.';
+  } else {
+    appState.orders = res.data.orders;
+    appState.ordersError = null;
+    appState.smsConfigured = res.data.sms_configured === true;
+  }
+  renderOrderViews();
+}
+
+async function fetchReplenishment() {
+  const adminNotifications = currentUser && currentUser.role === 'admin';
+  const res = adminNotifications
+    ? await apiCall('/ai/low-stock-notifications', 'POST', {})
+    : await apiCall('/ai/replenishment');
+  const alerts = adminNotifications ? res.data && res.data.alerts : res.data;
+  if (!res.success || !Array.isArray(alerts)) {
+    appState.replenishment = [];
+    appState.replenishmentError = res.error || 'Unable to load supply recommendations.';
+    appState.smsConfigured = false;
+    if (currentUser && currentUser.role === 'warehouse') showToast(appState.replenishmentError, 'error');
+    return;
+  }
+  appState.replenishmentError = null;
+  appState.smsConfigured = !adminNotifications || res.data.sms_configured === true;
+  appState.replenishment = alerts;
+  const currentKeys = new Set(appState.replenishment.map(item => `${item.outlet_id}:${item.product_id}`));
+  const newlyLow = [...currentKeys].filter(key => !appState.lowStockKeys.has(key));
+  if (newlyLow.length) {
+    const first = appState.replenishment.find(item => `${item.outlet_id}:${item.product_id}` === newlyLow[0]);
+    showToast(newlyLow.length === 1 ? first.message : `${newlyLow.length} medicines are at or below their restock target.`, 'error');
+  }
+  appState.lowStockKeys = currentKeys;
+}
+
 function populateDropdowns() {
   // Outlets select
   const outletSelect = document.getElementById('currentOutletSelect');
@@ -331,7 +532,9 @@ function populateDropdowns() {
     if (outletSelect) outletSelect.innerHTML = `<option value="all">🏢 All Outlets (Global View)</option>`;
     if (batchOutletSelect) batchOutletSelect.innerHTML = `<option value="">No Outlets Available</option>`;
   } else {
-    const previousVal = outletSelect ? outletSelect.value : null;
+    const previousVal = outletSelect && outletSelect.value
+      ? outletSelect.value
+      : localStorage.getItem('meds_active_outlet');
 
     const allOpt = (currentUser && currentUser.role === 'admin') ? `<option value="all">🏢 All Outlets (Global View)</option>` : '';
     const opts = allOpt + appState.outlets.map(o => 
@@ -350,6 +553,7 @@ function populateDropdowns() {
       } else {
         outletSelect.value = 'all';
       }
+      localStorage.setItem('meds_active_outlet', outletSelect.value);
     }
     if (batchOutletSelect) batchOutletSelect.innerHTML = batchOpts;
   }
@@ -358,11 +562,15 @@ function populateDropdowns() {
   const posMedSelect = document.getElementById('posMedicine');
   const batchMedSelect = document.getElementById('batchMedicine');
   const aiPredictMedSelect = document.getElementById('aiPredictMedSelect');
+  const pharmacistOrderMedicine = document.getElementById('pharmacistOrderMedicine');
+  const adminOrderMedicine = document.getElementById('adminOrderMedicine');
 
   if (appState.medicines.length === 0) {
     if (posMedSelect) posMedSelect.innerHTML = `<option value="">No Medicines Registered Yet</option>`;
     if (batchMedSelect) batchMedSelect.innerHTML = `<option value="">No Medicines Available</option>`;
     if (aiPredictMedSelect) aiPredictMedSelect.innerHTML = `<option value="">No Medicines Available</option>`;
+    if (pharmacistOrderMedicine) pharmacistOrderMedicine.innerHTML = `<option value="">No medicines available</option>`;
+    if (adminOrderMedicine) adminOrderMedicine.innerHTML = `<option value="">No medicines available</option>`;
   } else {
     const medOptions = appState.medicines.map(m => 
       `<option value="${m.id}">${m.name} - ₹${m.price.toFixed(2)} (${m.category})</option>`
@@ -371,6 +579,26 @@ function populateDropdowns() {
     if (posMedSelect) posMedSelect.innerHTML = `<option value="">-- Choose Medicine --</option>` + medOptions;
     if (batchMedSelect) batchMedSelect.innerHTML = medOptions;
     if (aiPredictMedSelect) aiPredictMedSelect.innerHTML = medOptions;
+    if (pharmacistOrderMedicine) pharmacistOrderMedicine.innerHTML = `<option value="">-- Choose Medicine --</option>` + medOptions;
+    if (adminOrderMedicine) adminOrderMedicine.innerHTML = `<option value="">-- Choose Medicine --</option>` + medOptions;
+  }
+
+  const adminOrderOutlet = document.getElementById('adminOrderOutlet');
+  const adminOrderSource = document.getElementById('adminOrderSource');
+  if (adminOrderOutlet) {
+    adminOrderOutlet.innerHTML = appState.outlets.length
+      ? `<option value="">-- Choose Destination --</option>` + appState.outlets.map(outlet =>
+        `<option value="${outlet.id}">${outlet.name} (${outlet.location || 'Main'})</option>`
+      ).join('')
+      : '<option value="">No outlets available</option>';
+  }
+  if (adminOrderSource) {
+    const warehouses = appState.warehouses;
+    adminOrderSource.innerHTML = warehouses.length
+      ? `<option value="">-- Choose Source Warehouse --</option>` + warehouses.map(outlet =>
+        `<option value="${outlet.id}">${outlet.name} (${outlet.location || 'Main'})</option>`
+      ).join('')
+      : '<option value="">No warehouse configured</option>';
   }
 
   // Customers select for POS
@@ -384,6 +612,14 @@ function populateDropdowns() {
 // ==================== DASHBOARD VIEW ====================
 async function renderDashboard() {
   if (!authToken) return;
+  if (currentUser && currentUser.role === 'warehouse') {
+    renderWarehouseDashboard();
+    return;
+  }
+  if (currentUser && currentUser.role === 'pharmacist') {
+    renderPharmacistDashboard();
+    return;
+  }
   const param = getActiveOutletParam();
 
   // Fetch Revenue
@@ -412,6 +648,325 @@ async function renderDashboard() {
 
   // Render Charts
   renderDashboardCharts(revenue, profit);
+}
+
+function renderPharmacistDashboard() {
+  renderPharmacistOrders();
+}
+
+function renderWarehouseDashboard() {
+  const suggestions = appState.replenishment;
+  const outlets = new Set(suggestions.map(item => item.outlet_id));
+  const totalUnits = suggestions.reduce((sum, item) => sum + (item.suggested_reorder || 0), 0);
+  const supplyCount = document.getElementById('warehouseSupplyCount');
+  const outletCount = document.getElementById('warehouseOutletCount');
+  const unitCount = document.getElementById('warehouseUnitCount');
+  if (supplyCount) supplyCount.innerText = suggestions.length;
+  if (outletCount) outletCount.innerText = outlets.size;
+  if (unitCount) unitCount.innerText = totalUnits;
+
+  const container = document.getElementById('warehouseSupplyRecommendations');
+  if (!container) return;
+  if (appState.replenishmentError) {
+    container.innerHTML = `<p class="text-danger p-3">${appState.replenishmentError}</p>`;
+    return;
+  }
+  if (suggestions.length === 0) {
+    container.innerHTML = '<p class="text-success p-3">All outlets are stocked to their current targets.</p>';
+  } else {
+    container.innerHTML = `
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Destination Outlet</th>
+            <th>Location</th>
+            <th>Medicine</th>
+            <th>Current Stock</th>
+            <th>Stock Target</th>
+            <th>Recommended Supply</th>
+            <th>Basis</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${suggestions.map(item => `
+            <tr>
+              <td><strong>${escapeHtml(item.outlet_name || 'Outlet')}</strong></td>
+              <td>${escapeHtml(item.outlet_location || 'Not specified')}</td>
+              <td><strong>${escapeHtml(item.medicine)}</strong></td>
+              <td>${item.current_stock} units</td>
+              <td>${item.target_stock} units</td>
+              <td><span class="badge badge-warning">${item.suggested_reorder} units</span></td>
+              <td>${item.basis === 'configured_reorder_level' ? 'Configured reorder level' : item.basis === '7_day_demand_estimate' ? `${item.forecast_days || 7}-day demand estimate` : 'Reorder level + demand estimate'}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  renderWarehouseOrders();
+}
+
+function escapeHtml(value) {
+  return String(value === null || value === undefined ? '' : value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatOrderDate(value) {
+  if (!value) return 'Not set';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? 'Invalid date' : date.toLocaleString();
+}
+
+function toDateTimeLocal(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
+  return date.toISOString().slice(0, 16);
+}
+
+function renderOrderTracking(order) {
+  if (!Array.isArray(order.tracking) || order.tracking.length === 0) return '';
+  return `
+    <details class="mt-2">
+      <summary>Order history (${order.tracking.length})</summary>
+      <ul class="mt-2">
+        ${order.tracking.map(event => `
+          <li>
+            <strong>${escapeHtml(event.status_label)}</strong> — ${escapeHtml(event.actor)}
+            <span class="text-muted fs-sm">${escapeHtml(formatOrderDate(event.created_at))}</span>
+            ${event.message ? `<div>${escapeHtml(event.message)}</div>` : ''}
+          </li>
+        `).join('')}
+      </ul>
+    </details>
+  `;
+}
+
+function renderOrderViews() {
+  const role = currentUser && currentUser.role;
+  if (role === 'warehouse') renderWarehouseOrders();
+  if (role === 'pharmacist') renderPharmacistOrders();
+  if (role === 'admin') renderAdminOrdersView();
+}
+
+function renderWarehouseOrders() {
+  const container = document.getElementById('warehouseOrdersTable');
+  if (!container) return;
+  if (appState.ordersError) {
+    container.innerHTML = `<p class="text-danger p-3">${escapeHtml(appState.ordersError)}</p>`;
+    return;
+  }
+  if (!appState.orders.length) {
+    container.innerHTML = '<p class="text-muted p-3">No incoming supply orders yet.</p>';
+    return;
+  }
+
+  container.innerHTML = appState.orders.map(order => {
+    let nextStatus = null;
+    let actionLabel = '';
+    if (order.status === 'requested' || order.status === 'sent' || order.status === 'processing') {
+      nextStatus = 'dispatched';
+      actionLabel = 'Mark Dispatched';
+    } else if (order.status === 'dispatched') {
+      nextStatus = 'arrived';
+      actionLabel = 'Mark Arrived';
+    }
+
+    return `
+      <article class="glass-panel card mt-3">
+        <div class="flex-between">
+          <h4>Order #${order.id}: ${escapeHtml(order.medicine_name)} × ${order.quantity}</h4>
+          <span class="badge ${order.status === 'delivered' ? 'badge-success' : 'badge-primary'}">${escapeHtml(order.status_label)}</span>
+        </div>
+        <p class="mt-2"><strong>Destination:</strong> ${escapeHtml(order.outlet_name)}${order.outlet_location ? ` — ${escapeHtml(order.outlet_location)}` : ''}</p>
+        ${order.source_outlet_name ? `<p><strong>Source warehouse:</strong> ${escapeHtml(order.source_outlet_name)}</p>` : ''}
+        <p><strong>From:</strong> ${order.order_type === 'pharmacist_request' ? 'Pharmacist' : 'Admin'} · ${escapeHtml(order.created_by)}</p>
+        ${order.message ? `<p><strong>Message:</strong> ${escapeHtml(order.message)}</p>` : ''}
+        <p><strong>Estimated delivery:</strong> ${escapeHtml(formatOrderDate(order.estimated_delivery_at))}</p>
+        ${order.status === 'arrived' ? '<p class="text-warning">Waiting for Admin to confirm delivery. Outlet stock is not available yet.</p>' : ''}
+        ${nextStatus ? `
+          <div class="grid-2 mt-3">
+            <div class="form-group">
+              <label for="orderEta-${order.id}">Estimated delivery time (optional)</label>
+              <input id="orderEta-${order.id}" class="form-control" type="datetime-local" value="${escapeHtml(toDateTimeLocal(order.estimated_delivery_at))}">
+            </div>
+            ${order.status === 'dispatched' ? `
+              <div class="grid-2">
+                <div class="form-group">
+                  <label for="orderBatch-${order.id}">Received batch number *</label>
+                  <input id="orderBatch-${order.id}" class="form-control" maxlength="100">
+                </div>
+                <div class="form-group">
+                  <label for="orderExpiry-${order.id}">Expiry date *</label>
+                  <input id="orderExpiry-${order.id}" class="form-control" type="date">
+                </div>
+              </div>
+            ` : ''}
+          </div>
+          <div class="form-group mt-2">
+            <label for="orderMessage-${order.id}">Update message</label>
+            <input id="orderMessage-${order.id}" class="form-control" maxlength="500" placeholder="Optional update for Admin and pharmacist">
+          </div>
+          <button type="button" class="btn btn-primary mt-3" onclick="updateSupplyOrderStatus(${order.id}, '${nextStatus}')">${actionLabel}</button>
+          ${(order.status === 'requested' || order.status === 'sent') ? `<button type="button" class="btn btn-secondary mt-3" onclick="updateSupplyOrderStatus(${order.id}, 'rejected')">Reject</button>` : ''}
+        ` : ''}
+        ${renderOrderTracking(order)}
+      </article>
+    `;
+  }).join('');
+}
+
+function renderPharmacistOrders() {
+  const container = document.getElementById('pharmacistOrdersTable');
+  if (!container) return;
+  if (appState.ordersError) {
+    container.innerHTML = `<p class="text-danger p-3">${escapeHtml(appState.ordersError)}</p>`;
+    return;
+  }
+  if (!appState.orders.length) {
+    container.innerHTML = '<p class="text-muted p-3">No order requests yet.</p>';
+    return;
+  }
+  container.innerHTML = appState.orders.map(order => `
+    <article class="glass-panel card mt-3">
+      <div class="flex-between">
+        <strong>Order #${order.id}: ${escapeHtml(order.medicine_name)} × ${order.quantity}</strong>
+        <span class="badge ${order.status === 'delivered' ? 'badge-success' : 'badge-primary'}">${escapeHtml(order.status_label)}</span>
+      </div>
+      <p class="mt-2"><strong>Estimated delivery:</strong> ${escapeHtml(formatOrderDate(order.estimated_delivery_at))}</p>
+      ${order.status === 'arrived' ? '<p class="text-warning">Delivery received; waiting for Admin confirmation before stock is added.</p>' : ''}
+      ${order.message ? `<p>${escapeHtml(order.message)}</p>` : ''}
+      ${renderOrderTracking(order)}
+    </article>
+  `).join('');
+}
+
+function renderAdminOrdersView() {
+  const container = document.getElementById('adminOrdersTable');
+  if (!container) return;
+  const smsNotice = document.getElementById('adminOrderSmsNotice');
+  if (smsNotice) smsNotice.classList.toggle('hidden', appState.smsConfigured);
+  if (appState.ordersError) {
+    container.innerHTML = `<p class="text-danger p-3">${escapeHtml(appState.ordersError)}</p>`;
+    return;
+  }
+  if (!appState.orders.length) {
+    container.innerHTML = '<p class="text-muted p-3">No supply orders or pharmacist requests yet.</p>';
+    return;
+  }
+  container.innerHTML = `
+    <table class="data-table">
+      <thead><tr><th>Order</th><th>Source → Destination</th><th>Status / ETA</th><th>Message & Tracking</th><th>Admin action</th></tr></thead>
+      <tbody>
+        ${appState.orders.map(order => `
+          <tr>
+            <td><strong>#${order.id} ${escapeHtml(order.medicine_name)} × ${order.quantity}</strong><br><span class="text-muted">${escapeHtml(order.order_type === 'pharmacist_request' ? 'Pharmacist request' : 'Admin order')}</span></td>
+            <td>${order.source_outlet_name ? `${escapeHtml(order.source_outlet_name)} → ` : ''}${escapeHtml(order.outlet_name)}<br>${escapeHtml(order.outlet_location || '')}</td>
+            <td><span class="badge badge-primary">${escapeHtml(order.status_label)}</span><br>${escapeHtml(formatOrderDate(order.estimated_delivery_at))}</td>
+            <td>${order.message ? `<p>${escapeHtml(order.message)}</p>` : ''}${renderOrderTracking(order)}</td>
+            <td>
+              ${order.status === 'arrived' ? `<button class="btn btn-success btn-sm" onclick="confirmSupplyOrder(${order.id})">Confirm Delivery & Add Stock</button><br><span class="fs-sm">${escapeHtml(order.batch_number)} · expires ${escapeHtml(order.expiry_date)}</span>` : ''}
+              ${!['delivered', 'cancelled', 'rejected'].includes(order.status) ? `<button class="btn btn-secondary btn-sm mt-2" onclick="cancelSupplyOrder(${order.id})">Cancel</button>` : ''}
+            </td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
+}
+
+async function handlePharmacistOrderSubmit(event) {
+  event.preventDefault();
+  const medicineId = Number(document.getElementById('pharmacistOrderMedicine').value);
+  const quantity = Number(document.getElementById('pharmacistOrderQuantity').value);
+  const message = document.getElementById('pharmacistOrderMessage').value.trim();
+  const res = await apiCall('/orders/request', 'POST', {
+    medicine_id: medicineId, quantity, message
+  });
+  if (!res.success) {
+    showToast(res.error || 'Unable to send order request.', 'error');
+    return;
+  }
+  document.getElementById('pharmacistOrderForm').reset();
+  showToast(`Order #${res.data.order.id} sent to the Warehouse Manager.`, 'success');
+  await fetchOrders();
+}
+
+async function handleAdminOrderSubmit(event) {
+  event.preventDefault();
+  const medicineId = Number(document.getElementById('adminOrderMedicine').value);
+  const outletId = Number(document.getElementById('adminOrderOutlet').value);
+  const sourceOutletId = Number(document.getElementById('adminOrderSource').value);
+  const quantity = Number(document.getElementById('adminOrderQuantity').value);
+  const message = document.getElementById('adminOrderMessage').value.trim();
+  const res = await apiCall('/orders', 'POST', {
+    medicine_id: medicineId, outlet_id: outletId, source_outlet_id: sourceOutletId, quantity, message
+  });
+  if (!res.success) {
+    showToast(res.error || 'Unable to send supply order.', 'error');
+    return;
+  }
+  document.getElementById('adminSupplyOrderForm').reset();
+  showOrderActionToast(res, `Order #${res.data.order.id} sent to the Warehouse Manager.`);
+  await fetchOrders();
+}
+
+async function updateSupplyOrderStatus(orderId, status) {
+  const messageInput = document.getElementById(`orderMessage-${orderId}`);
+  const etaInput = document.getElementById(`orderEta-${orderId}`);
+  const payload = {
+    status,
+    message: messageInput ? messageInput.value.trim() : ''
+  };
+  if (etaInput && etaInput.value) payload.estimated_delivery_at = new Date(etaInput.value).toISOString();
+  if (status === 'arrived') {
+    payload.batch_number = document.getElementById(`orderBatch-${orderId}`).value.trim();
+    payload.expiry_date = document.getElementById(`orderExpiry-${orderId}`).value;
+  }
+  const res = await apiCall(`/orders/${orderId}/status`, 'PATCH', payload);
+  if (!res.success) {
+    showToast(res.error || 'Unable to update order status.', 'error');
+    return;
+  }
+  showToast(`Order #${orderId} updated: ${res.data.order.status_label}.`, 'success');
+  await fetchOrders();
+}
+
+async function confirmSupplyOrder(orderId) {
+  const res = await apiCall(`/orders/${orderId}/confirm-delivery`, 'POST', {});
+  if (!res.success) {
+    showToast(res.error || 'Unable to confirm delivery.', 'error');
+    return;
+  }
+  showOrderActionToast(res, `Delivery confirmed for order #${orderId}; outlet stock is now available.`);
+  await refreshAllData();
+}
+
+async function cancelSupplyOrder(orderId) {
+  if (!window.confirm(`Cancel supply order #${orderId}?`)) return;
+  const res = await apiCall(`/orders/${orderId}/cancel`, 'POST', {});
+  if (!res.success) {
+    showToast(res.error || 'Unable to cancel order.', 'error');
+    return;
+  }
+  showOrderActionToast(res, `Order #${orderId} cancelled.`);
+  await fetchOrders();
+}
+
+function showOrderActionToast(res, successMessage) {
+  if (res.data.sms_configured && !res.data.notification_sent) {
+    showToast(`${successMessage} Admin SMS notification failed; check the SMS webhook.`, 'error');
+  } else if (!res.data.sms_configured) {
+    showToast(`${successMessage} SMS is not configured.`, 'info');
+  } else {
+    showToast(successMessage, 'success');
+  }
 }
 
 function calculateTotalRevenueLive() {
@@ -455,12 +1010,18 @@ async function renderFastMovingList() {
 async function renderDashboardReplenishment() {
   const container = document.getElementById('dashboardReplenishmentAlerts');
   if (!container) return;
-
-  const res = await apiCall('/ai/replenishment');
-  let suggestions = [];
-  if (res.success && Array.isArray(res.data)) {
-    suggestions = res.data;
+  const smsStatus = document.getElementById('smsNotificationStatus');
+  if (smsStatus) {
+    const shouldShow = currentUser && currentUser.role === 'admin' && !appState.smsConfigured;
+    smsStatus.classList.toggle('hidden', !shouldShow);
   }
+
+  if (appState.replenishmentError) {
+    container.innerHTML = `<p class="text-danger p-3">${appState.replenishmentError}</p>`;
+    return;
+  }
+
+  const suggestions = appState.replenishment;
 
   if (suggestions.length === 0) {
     container.innerHTML = `<p class="text-success p-3">✅ All stock levels across stores are clear!</p>`;
@@ -481,7 +1042,7 @@ async function renderDashboardReplenishment() {
       <tbody>
         ${suggestions.map(s => `
           <tr>
-            <td><strong class="text-amber" style="font-size:0.85rem;">⚠️ "${s.message || `hi. admin the store ${s.outlet_name || 'Store'} in ${s.outlet_location || 'Main'} has low stock in ${s.medicine} ${s.current_stock} quantity left`}"</strong></td>
+            <td><strong class="text-amber" style="font-size:0.85rem;">⚠️ ${s.message}</strong></td>
             <td><strong>${s.outlet_name || 'Store'}</strong><br><span class="text-muted fs-sm">📍 ${s.outlet_location || 'Main'}</span></td>
             <td><strong>${s.medicine}</strong></td>
             <td><span class="badge badge-danger">${s.current_stock} units left</span></td>
@@ -559,7 +1120,7 @@ function updatePOSPriceInfo() {
     if (warningEl) warningEl.classList.add('hidden');
     if (submitBtn) {
       submitBtn.disabled = false;
-      submitBtn.innerText = '✅ Complete Checkout & Print Invoice';
+      submitBtn.innerText = '✅ Complete Checkout';
     }
   }
 
@@ -680,9 +1241,10 @@ function renderInvoiceModal(inv) {
   const modalBody = document.getElementById('invoiceModalBody');
   modalBody.innerHTML = `
     <div style="text-align:center; padding:10px; border-bottom:1px dashed rgba(255,255,255,0.15);">
-      <h2>✚ Meds Pharmacy</h2>
+      <h2>✚ ${escapeHtml(inv.shop_name || 'AI-BOS Pharmacy')}</h2>
       <p>Tax Invoice #: <strong>${inv.invoice_id || inv.invoice_number}</strong></p>
       <p class="text-muted fs-sm">Date: ${inv.timestamp}</p>
+      <p class="text-muted fs-sm">Outlet: <strong>${escapeHtml(inv.outlet_name || 'Outlet')}</strong>${inv.outlet_location ? ` — ${escapeHtml(inv.outlet_location)}` : ''}</p>
     </div>
     <div style="padding:16px 0;">
       <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
@@ -705,6 +1267,14 @@ function renderInvoiceModal(inv) {
     </div>
   `;
   openModal('invoiceModal');
+}
+
+function printInvoice() {
+  window.print();
+}
+
+function closeInvoiceModal(event) {
+  if (event.target === event.currentTarget) closeModal('invoiceModal');
 }
 
 function renderRecentSalesTable() {
@@ -769,6 +1339,7 @@ function renderMedicinesTable() {
           <th>Selling Price (₹)</th>
           <th>Cost Price (₹)</th>
           <th>Margin</th>
+          <th>Low-stock alert</th>
           <th>Store Stock Breakdown</th>
         </tr>
       </thead>
@@ -798,6 +1369,12 @@ function renderMedicinesTable() {
               <td>₹${m.price.toFixed(2)}</td>
               <td>₹${cost.toFixed(2)}</td>
               <td><span class="badge badge-success">+${margin}%</span></td>
+              <td>
+                <div style="display:flex; gap:6px; align-items:center; min-width:150px;">
+                  <input id="reorderLevel-${m.id}" type="number" min="0" step="1" class="form-control" value="${m.reorder_level ?? 0}" aria-label="Low stock alert level for ${m.name}">
+                  <button class="btn btn-secondary btn-sm" type="button" onclick="saveMedicineReorderLevel(${m.id})">Save</button>
+                </div>
+              </td>
               <td>
                 <strong class="text-cyan">${totalQty} units total</strong><br>
                 ${breakdownList}
@@ -879,8 +1456,9 @@ async function handleAddMedicineSubmit(event) {
   const price = parseFloat(document.getElementById('medPrice').value);
   const cost_price = parseFloat(document.getElementById('medCostPrice').value);
   const category = document.getElementById('medCategory').value;
+  const reorder_level = parseInt(document.getElementById('medReorderLevel').value, 10);
 
-  const res = await apiCall('/medicine/add', 'POST', { name, description, price, cost_price, category });
+  const res = await apiCall('/medicine/add', 'POST', { name, description, price, cost_price, category, reorder_level });
   if (res.success) {
     showToast('Medicine added to catalog!', 'success');
     closeModal('addMedicineModal');
@@ -888,6 +1466,22 @@ async function handleAddMedicineSubmit(event) {
   } else {
     showToast(res.error || 'Failed to add medicine', 'error');
   }
+}
+
+async function saveMedicineReorderLevel(medicineId) {
+  const input = document.getElementById(`reorderLevel-${medicineId}`);
+  const reorder_level = input ? Number(input.value) : NaN;
+  if (!Number.isInteger(reorder_level) || reorder_level < 0) {
+    showToast('Enter a whole-number stock alert level of 0 or more.', 'error');
+    return;
+  }
+  const result = await apiCall(`/medicine/${medicineId}/reorder-level`, 'PUT', { reorder_level });
+  if (!result.success) {
+    showToast(result.error || 'Could not update the stock alert level.', 'error');
+    return;
+  }
+  showToast('Low-stock alert level saved.', 'success');
+  await refreshAllData();
 }
 
 async function handleAddBatchSubmit(event) {
@@ -1107,6 +1701,9 @@ async function renderReportsView() {
 
 // ==================== MEDS AI HUB ====================
 function renderAIHubView() {
+  if (currentUser && currentUser.role === 'pharmacist') {
+    return;
+  }
   loadAIReplenishment();
 }
 
@@ -1143,13 +1740,15 @@ async function runAIDemandPrediction() {
     resultBox.innerHTML = `⚠️ Please add a medicine first.`;
     return;
   }
-  resultBox.innerText = 'Calculating linear regression prediction...';
+  resultBox.innerText = 'Calculating the next 7 days from recent sales...';
 
-  const res = await apiCall(`/ai/predict/${medId}`);
-  if (res.success && res.data.predicted_demand !== undefined) {
-    resultBox.innerHTML = `🔮 <strong>Predicted Demand:</strong> <span class="badge badge-success">${res.data.predicted_demand} units</span> for next period.`;
+  const res = await apiCall(`/ai/predict/${medId}${getActiveOutletParam()}`);
+  if (res.success && Number.isInteger(res.data.predicted_demand)) {
+    resultBox.innerHTML = `🔮 <strong>Estimated demand for the next ${res.data.forecast_days} days:</strong> <span class="badge badge-success">${res.data.predicted_demand} units</span><br><small>${res.data.message} Based on ${res.data.observations} sales over ${res.data.observed_days} days.</small>`;
+  } else if (res.success) {
+    resultBox.innerHTML = `🔮 <strong>Prediction unavailable:</strong> ${res.data.message || 'Not enough recent sales history.'}`;
   } else {
-    resultBox.innerHTML = `🔮 <strong>Predicted Demand:</strong> ${res.data.message || 'No sales data yet.'}`;
+    resultBox.innerHTML = `🔮 <strong>Prediction failed:</strong> ${res.error || 'Unable to load the forecast.'}`;
   }
 }
 
@@ -1169,11 +1768,8 @@ async function loadAIReplenishment() {
   const container = document.getElementById('aiReplenishmentTable');
   if (!container) return;
 
-  const res = await apiCall('/ai/replenishment');
-  let suggestions = [];
-  if (res.success && Array.isArray(res.data)) {
-    suggestions = res.data;
-  }
+  await fetchReplenishment();
+  const suggestions = appState.replenishment;
 
   if (suggestions.length === 0) {
     container.innerHTML = `<p class="text-success p-4 text-center">✅ All medicine stock levels across stores are clear!</p>`;
@@ -1194,7 +1790,7 @@ async function loadAIReplenishment() {
       <tbody>
         ${suggestions.map(s => `
           <tr>
-            <td><strong class="text-amber" style="font-size:0.85rem;">⚠️ "${s.message || `hi. admin the store ${s.outlet_name || 'Store'} in ${s.outlet_location || 'Main'} has low stock in ${s.medicine} ${s.current_stock} quantity left`}"</strong></td>
+            <td><strong class="text-amber" style="font-size:0.85rem;">⚠️ ${s.message}</strong></td>
             <td><strong>${s.outlet_name || 'Store'}</strong><br><span class="text-muted fs-sm">📍 ${s.outlet_location || 'Main'}</span></td>
             <td><strong>${s.medicine}</strong></td>
             <td><span class="badge badge-danger">${s.current_stock} units left</span></td>
@@ -1225,10 +1821,17 @@ window.switchTab = switchTab;
 window.showSubTab = showSubTab;
 window.openModal = openModal;
 window.closeModal = closeModal;
+window.closeInvoiceModal = closeInvoiceModal;
+window.printInvoice = printInvoice;
 window.handleAddMedicineSubmit = handleAddMedicineSubmit;
 window.handleAddBatchSubmit = handleAddBatchSubmit;
 window.handleAddOutletSubmit = handleAddOutletSubmit;
 window.handleAddCustomerSubmit = handleAddCustomerSubmit;
+window.handlePharmacistOrderSubmit = handlePharmacistOrderSubmit;
+window.handleAdminOrderSubmit = handleAdminOrderSubmit;
+window.updateSupplyOrderStatus = updateSupplyOrderStatus;
+window.confirmSupplyOrder = confirmSupplyOrder;
+window.cancelSupplyOrder = cancelSupplyOrder;
 window.handlePOSSubmit = handlePOSSubmit;
 window.handleAIChatSubmit = handleAIChatSubmit;
 window.runAIDemandPrediction = runAIDemandPrediction;

@@ -13,6 +13,7 @@ from backend.services.auth_service.models.user import User  # noqa: F401
 from backend.services.inventory_service.models.outlet import Outlet  # noqa: F401
 from backend.services.inventory_service.models.inventory import Inventory, StockMovement  # noqa: F401
 from backend.services.inventory_service.models.batch import Batch  # noqa: F401
+from backend.services.inventory_service.models.supply_order import SupplyOrder, SupplyOrderEvent  # noqa: F401
 from backend.services.sales_service.models.sale import Sale  # noqa: F401
 from backend.services.sales_service.models.invoice import Invoice  # noqa: F401
 from backend.services.sales_service.models.customer import Customer  # noqa: F401
@@ -43,3 +44,35 @@ def db(engine):
     session.rollback()
     session.close()
     Base.metadata.drop_all(engine)
+
+
+@pytest.fixture
+def api(db, engine, monkeypatch):
+    from backend import app as app_module
+    factory = sessionmaker(bind=engine)
+    # Routes retain imported SessionLocal references, so point each route at the
+    # temporary file database before making requests.
+    for module_name in (
+        "backend.core.routes.business_route",
+        "backend.services.auth_service.routes.auth",
+        "backend.services.inventory_service.routes.inventory_route",
+        "backend.services.inventory_service.routes.product_route",
+        "backend.services.inventory_service.routes.outlet_route",
+        "backend.services.inventory_service.routes.medicine_route",
+        "backend.services.inventory_service.routes.batch_route",
+        "backend.services.inventory_service.routes.supply_order_route",
+        "backend.services.sales_service.routes.sales_route",
+        "backend.services.sales_service.routes.report_route",
+        "backend.services.sales_service.routes.customer_route",
+        "backend.shared.utils.audit",
+        "backend.services.ai_service.routes.ai_route",
+        "backend.services.ai_service.modules.chat_engine",
+        "backend.services.ai_service.modules.demand_prediction",
+        "backend.services.ai_service.modules.anomaly_detection",
+        "backend.services.ai_service.modules.replenishment",
+    ):
+        module = __import__(module_name, fromlist=["SessionLocal"])
+        monkeypatch.setattr(module, "SessionLocal", factory)
+    app_module.app.config.update(TESTING=True)
+    app_module.app.config.update(PROPAGATE_EXCEPTIONS=False)
+    return app_module.app.test_client()

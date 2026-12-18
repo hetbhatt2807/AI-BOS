@@ -5,6 +5,8 @@ from backend.core.models.product import Product
 from backend.database import SessionLocal
 from backend.shared.utils.auth_middleware import token_required
 from backend.shared.utils.business_context import load_business_context
+from backend.core.models.business_profile import BusinessProfile
+from backend.industries import industry_registry
 
 product_bp = Blueprint("products", __name__)
 
@@ -24,6 +26,23 @@ def _product_json(product):
         "unit": product.unit,
         "status": product.status,
         "industry_classification": product.industry_classification,
+        "barcode": product.barcode,
+        "brand_name": product.brand_name,
+        "generic_name": product.generic_name,
+        "manufacturer": product.manufacturer,
+        "active_ingredient": product.active_ingredient,
+        "strength": product.strength,
+        "dosage_form": product.dosage_form,
+        "prescription_required": bool(product.prescription_required),
+        "storage_requirements": product.storage_requirements,
+        "schedule_classification": product.schedule_classification,
+        "hsn_code": product.hsn_code,
+        "mrp": product.mrp,
+        "pack_size": product.pack_size,
+        "strip_size": product.strip_size,
+        "minimum_stock": product.minimum_stock,
+        "maximum_stock": product.maximum_stock,
+        "reorder_level": product.reorder_level,
         "created_at": product.created_at.isoformat() if product.created_at else None,
         "updated_at": product.updated_at.isoformat() if product.updated_at else None,
     }
@@ -47,16 +66,45 @@ def _validated_data(data):
     sku = data.get("sku", data.get("product_code"))
     if sku is not None and (not isinstance(sku, str) or not sku.strip()):
         return None, "SKU must be a non-empty string when provided"
+    integer_fields = ("pack_size", "strip_size", "minimum_stock", "maximum_stock", "reorder_level")
+    for field in integer_fields:
+        value = data.get(field)
+        if value is not None and (type(value) is not int or value < 0):
+            return None, f"{field} must be a non-negative integer"
+    mrp = data.get("mrp")
+    if mrp is not None:
+        try:
+            mrp = float(mrp)
+        except (TypeError, ValueError):
+            return None, "mrp must be a non-negative number"
+        if mrp < 0:
+            return None, "mrp must be a non-negative number"
+
+    prescription_required = data.get("prescription_required", False)
+    if type(prescription_required) is not bool:
+        return None, "prescription_required must be a boolean"
+
+    text_fields = (
+        "description", "category", "unit", "status", "industry_classification", "barcode",
+        "brand_name", "generic_name", "manufacturer", "active_ingredient", "strength",
+        "dosage_form", "storage_requirements", "schedule_classification", "hsn_code",
+    )
+    fields = {field: data.get(field) for field in text_fields}
+    if any(value is not None and not isinstance(value, str) for value in fields.values()):
+        return None, "Product descriptive fields must be strings"
+    fields = {key: value.strip() if isinstance(value, str) else value for key, value in fields.items()}
+
     return {
         "name": name.strip(),
-        "description": data.get("description"),
         "price": price,
         "cost_price": cost_price,
-        "category": data.get("category"),
         "sku": sku.strip() if sku else None,
-        "unit": (data.get("unit") or "unit").strip() if isinstance(data.get("unit", "unit"), str) else None,
-        "status": (data.get("status") or "active").strip().lower() if isinstance(data.get("status", "active"), str) else None,
-        "industry_classification": data.get("industry_classification"),
+        **fields,
+        "status": (fields["status"] or "active").lower() if fields["status"] is not None else "active",
+        "unit": fields["unit"] or "unit",
+        "prescription_required": prescription_required,
+        "mrp": mrp,
+        **{field: data.get(field) for field in integer_fields},
     }, None
 
 
@@ -73,8 +121,17 @@ def add_product():
     try:
         user, error = load_business_context(db)
         if error: return error
+        profile = db.query(BusinessProfile).filter(BusinessProfile.id == user.business_id).first()
+        industry = industry_registry.get(profile.industry) if profile else None
+        if industry is None:
+            return jsonify({"error": "Business industry is not registered"}), 409
+        valid, validation_error = industry.validate_product(data)
+        if not valid:
+            return jsonify({"error": validation_error}), 400
         if data["sku"] and db.query(Product).filter(Product.business_id == user.business_id, Product.sku == data["sku"]).first():
             return jsonify({"error": "A product with this SKU already exists"}), 409
+        if data["barcode"] and db.query(Product).filter(Product.business_id == user.business_id, Product.barcode == data["barcode"]).first():
+            return jsonify({"error": "A product with this barcode already exists"}), 409
         product = Product(**data, business_id=user.business_id)
         db.add(product)
         db.commit()
@@ -82,7 +139,7 @@ def add_product():
         return jsonify({"message": "Product added", "product": _product_json(product)}), 201
     except IntegrityError:
         db.rollback()
-        return jsonify({"error": "A product with this SKU already exists"}), 409
+        return jsonify({"error": "A product with this SKU or barcode already exists"}), 409
     finally:
         db.close()
 

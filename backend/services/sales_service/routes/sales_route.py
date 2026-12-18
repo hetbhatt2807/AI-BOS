@@ -4,7 +4,9 @@ import uuid
 from flask import Blueprint, jsonify, request
 
 from backend.database import SessionLocal
+from backend.core.models.business_profile import BusinessProfile
 from backend.services.inventory_service.models.batch import Batch
+from backend.services.inventory_service.models.inventory import Inventory
 from backend.services.inventory_service.models.medicine import Medicine
 from backend.services.inventory_service.models.outlet import Outlet
 from backend.services.sales_service.models.customer import Customer
@@ -16,6 +18,7 @@ from backend.shared.utils.auth_middleware import token_required
 from backend.shared.utils.business_context import authorized_outlet, load_business_context
 from backend.shared.utils.logger import logger
 from backend.shared.utils.role_middleware import role_required
+from backend.services.notification_service.sms import notify_if_stock_is_low
 
 sales_bp = Blueprint("sales", __name__)
 
@@ -75,10 +78,23 @@ def sell_medicine():
             Outlet.business_id == user.business_id,
         ).with_for_update().order_by(Batch.expiry_date, Batch.id).all()
 
+        sellable_batches = [batch for batch in batches if batch.expiry_date >= datetime.now(timezone.utc).date()]
+        configured_levels = [
+            level for level in (
+                medicine.reorder_level,
+                medicine.minimum_stock,
+                db.query(Inventory.reorder_level).filter_by(
+                    business_id=user.business_id, outlet_id=outlet.id, product_id=medicine.id
+                ).scalar(),
+            )
+            if type(level) is int and level > 0
+        ]
+        reorder_level = max(configured_levels) if configured_levels else None
+
         now = datetime.now(timezone.utc)
         total_price = 0
         remaining_qty = quantity_needed
-        for batch in batches:
+        for batch in sellable_batches:
             if batch.expiry_date < now.date() or batch.quantity <= 0:
                 continue
             taken = min(batch.quantity, remaining_qty)
@@ -108,7 +124,18 @@ def sell_medicine():
         # cannot leave consumed stock or a sale without its invoice.
         db.commit()
 
+        if reorder_level is not None:
+            notify_if_stock_is_low(
+                medicine_name=medicine.name,
+                outlet_name=outlet.name,
+                current_stock=sum(max(0, batch.quantity) for batch in sellable_batches),
+                reorder_level=reorder_level,
+            )
+
         user_id = user.id
+        business = db.query(BusinessProfile).filter(
+            BusinessProfile.id == user.business_id
+        ).first()
         log_action(user_id=user_id, action="SALE", entity="Medicine", entity_id=medicine.id,
                    description=f"Sold {quantity_needed} units from outlet {outlet.id}")
         logger.info("User %s made sale - Medicine ID: %s, Quantity: %s, Outlet: %s",
@@ -121,13 +148,17 @@ def sell_medicine():
             "message": "Sale completed",
             "invoice": {
                 "invoice_id": invoice_number,
+                "shop_name": business.business_name if business else "AI-BOS Pharmacy",
                 "medicine_id": medicine.id,
                 "medicine_name": medicine.name,
+                "outlet_id": outlet.id,
+                "outlet_name": outlet.name,
+                "outlet_location": outlet.location,
                 "quantity": quantity_needed,
                 "price_per_unit": medicine.price,
                 "total_price": total_price,
                 "profit": profit,
-                "remaining_stock": sum(batch.quantity for batch in batches),
+                "remaining_stock": sum(max(0, batch.quantity) for batch in sellable_batches),
                 "timestamp": now.strftime("%Y-%m-%d %H:%M:%S"),
             },
         })
@@ -141,6 +172,7 @@ def sell_medicine():
 
 @sales_bp.route("/all", methods=["GET"])
 @token_required
+@role_required(["admin", "pharmacist"])
 def get_all_sales():
     raw_outlet = request.args.get("outlet_id")
     if raw_outlet and not raw_outlet.isdigit():

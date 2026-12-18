@@ -7,6 +7,8 @@ from sqlalchemy import create_engine
 from backend.core.migrations.business_inventory import migrate_business_inventory
 from backend.core.migrations.product_fields import migrate_product_fields
 from backend.core.migrations.business_sku import migrate_business_sku
+from backend.core.migrations.pharmacy_catalog import migrate_pharmacy_catalog
+from backend.core.migrations.medical_store_defaults import seed_medical_store_defaults
 from backend.database import Base
 from backend.core.models.business_profile import BusinessProfile  # noqa: F401
 from backend.core.models.product import Product  # noqa: F401
@@ -55,33 +57,53 @@ def test_legacy_migrations_are_repeatable_and_preserve_ids_and_foreign_keys(tmp_
     migrate_product_fields(engine)
     migrate_business_inventory(engine)
     migrate_business_sku(engine)
+    migrate_pharmacy_catalog(engine)
     migrate_product_fields(engine)
     migrate_business_inventory(engine)
     migrate_business_sku(engine)
+    migrate_pharmacy_catalog(engine)
     Base.metadata.create_all(engine)
+    seed_medical_store_defaults(engine)
+    seed_medical_store_defaults(engine)
 
     check = sqlite3.connect(path)
     assert check.execute("SELECT id, name FROM medicines").fetchall() == [(9, "Test Product")]
     assert check.execute("SELECT id, medicine_id, outlet_id FROM batches").fetchall() == [(4, 9, 7)]
     assert check.execute("SELECT id, business_id FROM medicines").fetchall() == [(9, 1)]
-    assert check.execute("SELECT id, business_id FROM outlets").fetchall() == [(7, 1)]
+    assert check.execute("SELECT id, business_id FROM outlets").fetchall() == [
+        (7, 1), (8, 1), (9, 1), (10, 1), (11, 1),
+    ]
+    assert check.execute(
+        "SELECT name, type FROM outlets WHERE type = 'warehouse' ORDER BY id"
+    ).fetchall() == [
+        ("MedSupply Central", "warehouse"), ("PharmaHub", "warehouse"),
+    ]
     assert check.execute("SELECT id, business_id FROM users").fetchall() == [(3, 1)]
     assert check.execute("SELECT id, business_id FROM customers").fetchall() == [(6, 1)]
     assert check.execute("PRAGMA foreign_key_list(batches)").fetchall() == original_batch_fk
     assert check.execute("SELECT COUNT(*) FROM business_profiles").fetchone()[0] == 1
+    assert "generic_name" in {row[1] for row in check.execute("PRAGMA table_info(medicines)").fetchall()}
     check.close()
     engine.dispose()
 
 
-def test_fresh_migrations_create_schema_without_seeded_business(tmp_path):
+def test_fresh_migrations_create_pharmacy_business_and_default_branches(tmp_path):
     engine = create_engine(f"sqlite:///{tmp_path / 'fresh.sqlite'}")
     migrate_product_fields(engine)
     migrate_business_inventory(engine)
     migrate_business_sku(engine)
     Base.metadata.create_all(engine)
+    seed_medical_store_defaults(engine)
     connection = sqlite3.connect(engine.url.database)
     assert connection.execute("SELECT COUNT(*) FROM inventory").fetchone()[0] == 0
     assert connection.execute("SELECT COUNT(*) FROM stock_movements").fetchone()[0] == 0
+    assert connection.execute("SELECT business_name, industry FROM business_profiles").fetchall() == [("MedixCare Medical Store", "pharmacy")]
+    assert connection.execute("SELECT name, location FROM outlets ORDER BY id").fetchall() == [
+        ("MedixCare Main branch", "Ambawadi"),
+        ("MedixCare Bopal Branch", "Bopal"),
+        ("MedSupply Central", "Central"),
+        ("PharmaHub", "Main"),
+    ]
     connection.close()
     engine.dispose()
 

@@ -3,7 +3,6 @@ import os
 import bcrypt
 import jwt
 import pytest
-from sqlalchemy.orm import sessionmaker
 from sqlalchemy.orm import Session
 from sqlalchemy import event
 
@@ -13,37 +12,6 @@ from backend.services.auth_service.models.user import User
 from backend.services.inventory_service.models.outlet import Outlet
 from backend.services.inventory_service.models.inventory import Inventory, StockMovement
 from backend.services.sales_service.models.sale import Sale
-
-
-@pytest.fixture
-def api(db, engine, monkeypatch):
-    from backend import app as app_module
-    factory = sessionmaker(bind=engine)
-    # Routes retain imported SessionLocal references, so point each route at the
-    # temporary file database before making requests.
-    for module_name in (
-        "backend.core.routes.business_route",
-        "backend.services.auth_service.routes.auth",
-        "backend.services.inventory_service.routes.inventory_route",
-        "backend.services.inventory_service.routes.product_route",
-        "backend.services.inventory_service.routes.outlet_route",
-        "backend.services.inventory_service.routes.medicine_route",
-        "backend.services.inventory_service.routes.batch_route",
-        "backend.services.sales_service.routes.sales_route",
-        "backend.services.sales_service.routes.report_route",
-        "backend.services.sales_service.routes.customer_route",
-        "backend.shared.utils.audit",
-        "backend.services.ai_service.routes.ai_route",
-        "backend.services.ai_service.modules.chat_engine",
-        "backend.services.ai_service.modules.demand_prediction",
-        "backend.services.ai_service.modules.anomaly_detection",
-        "backend.services.ai_service.modules.replenishment",
-    ):
-        module = __import__(module_name, fromlist=["SessionLocal"])
-        monkeypatch.setattr(module, "SessionLocal", factory)
-    app_module.app.config.update(TESTING=True)
-    app_module.app.config.update(PROPAGATE_EXCEPTIONS=False)
-    return app_module.app.test_client()
 
 
 @pytest.fixture
@@ -68,6 +36,101 @@ def login(client, username, password="pass"):
 
 def auth(token):
     return {"Authorization": f"Bearer {token}"}
+
+
+def test_pharmacy_registration_assigns_supported_role_and_selected_branch(api, db):
+    business = BusinessProfile(business_name="MedixCare Medical Store", industry="pharmacy")
+    db.add(business)
+    db.flush()
+    main = Outlet(name="MedixCare Main branch", location="Ambawadi", business_id=business.id)
+    bopal = Outlet(name="MedixCare Bopal Branch", location="Bopal", business_id=business.id)
+    med_supply = Outlet(name="MedSupply Central", location="Central", type="warehouse", business_id=business.id)
+    pharma_hub = Outlet(name="PharmaHub", location="Main", type="warehouse", business_id=business.id)
+    db.add_all([main, bopal, med_supply, pharma_hub])
+    db.commit()
+
+    options = api.get("/auth/registration-options")
+    assert options.status_code == 200
+    assert [branch["label"] for branch in options.json["outlets"]] == [
+        "MedixCare Main branch (Ambawadi)",
+        "MedixCare Bopal Branch (Bopal)",
+    ]
+    assert [warehouse["label"] for warehouse in options.json["warehouses"]] == [
+        "MedSupply Central (Central)",
+        "PharmaHub (Main)",
+    ]
+    assert {item["value"] for item in options.json["roles"]} == {"admin", "pharmacist", "warehouse"}
+
+    response = api.post("/auth/register", json={
+        "username": "new_staff",
+        "password": "secure-pass-123",
+        "role": "pharmacist",
+        "outlet_id": bopal.id,
+    })
+    assert response.status_code == 201
+    assert response.json["user"]["role"] == "pharmacist"
+    assert response.json["outlet"]["name"] == "MedixCare Bopal Branch"
+
+    token_response = login(api, "new_staff", "secure-pass-123")
+    assert token_response.status_code == 200
+    headers = auth(token_response.json["token"])
+    assert api.get("/business/profile", headers=headers).json["profile"]["business_name"] == "MedixCare Medical Store"
+    assert [row["name"] for row in api.get("/outlet/all", headers=headers).json] == ["MedixCare Bopal Branch"]
+    medicine = api.post("/medicine/add", headers=headers, json={
+        "name": "Pharmacist managed medicine",
+        "price": 20,
+        "cost_price": 10,
+        "category": "Tablet",
+    })
+    assert medicine.status_code == 201
+    medicine_id = medicine.json["id"]
+    assert api.post("/batch/add", headers=headers, json={
+        "medicine_id": medicine_id,
+        "batch_number": "PHARM-1",
+        "expiry_date": "2099-12-31",
+        "quantity": 10,
+        "outlet_id": bopal.id,
+    }).status_code == 200
+    assert api.put(
+        f"/medicine/{medicine_id}/reorder-level",
+        headers=headers,
+        json={"reorder_level": 5},
+    ).status_code == 200
+    assert api.get("/report/revenue", headers=headers).status_code == 200
+    assert api.get(f"/ai/predict/{medicine_id}", headers=headers).status_code == 200
+    assert api.post("/auth/register", json={
+        "username": "new_staff", "password": "secure-pass-123", "role": "pharmacist", "outlet_id": main.id,
+    }).status_code == 409
+    assert api.post("/auth/register", json={
+        "username": "invalid_role", "password": "secure-pass-123", "role": "supplier", "outlet_id": main.id,
+    }).status_code == 400
+    assert api.post("/auth/register", json={
+        "username": "invalid_branch", "password": "secure-pass-123", "role": "pharmacist", "outlet_id": 999,
+    }).status_code == 404
+    assert api.post("/auth/register", json={
+        "username": "removed_finance_role",
+        "password": "secure-pass-123",
+        "role": "finance",
+        "outlet_id": main.id,
+    }).status_code == 400
+    assert api.post("/auth/register", json={
+        "username": "MedSupply_Central",
+        "password": "secure-pass-123",
+        "role": "warehouse",
+        "outlet_id": med_supply.id,
+    }).status_code == 201
+    assert api.post("/auth/register", json={
+        "username": "PharmaHub",
+        "password": "secure-pass-123",
+        "role": "warehouse",
+        "outlet_id": pharma_hub.id,
+    }).status_code == 201
+    assert api.post("/auth/register", json={
+        "username": "retail_warehouse",
+        "password": "secure-pass-123",
+        "role": "warehouse",
+        "outlet_id": main.id,
+    }).status_code == 400
 
 
 def test_app_routes_authentication_and_business_identity(api, tenants):
@@ -252,6 +315,213 @@ def test_batch_and_sales_are_scoped_to_business_and_outlet(api, tenants):
     assert api.post("/sales/sell", headers=headers_a, json={"medicine_id": medicine_b, "quantity": 1, "outlet_id": outlet_b.id}).status_code == 404
 
 
+def test_warehouse_dashboard_recommendations_cover_business_outlets_without_reports(api, tenants, db):
+    business_a, business_b = tenants["businesses"]
+    outlet_a, outlet_b = tenants["outlets"]
+    product_a, product_b = tenants["products"]
+    second_outlet = Outlet(name="A second outlet", location="Central", business_id=business_a.id)
+    central_warehouse = Outlet(name="A central warehouse", type="warehouse", business_id=business_a.id)
+    db.add_all([second_outlet, central_warehouse])
+    db.flush()
+    warehouse_user = User(
+        username="warehouse_manager",
+        password=bcrypt.hashpw(b"pass", bcrypt.gensalt(rounds=4)).decode(),
+        role="warehouse",
+        outlet_id=outlet_a.id,
+        business_id=business_a.id,
+    )
+    db.add(warehouse_user)
+    db.add_all([
+        Inventory(business_id=business_a.id, outlet_id=outlet_a.id, product_id=product_a.id, quantity=2, reorder_level=5),
+        Inventory(business_id=business_a.id, outlet_id=second_outlet.id, product_id=product_a.id, quantity=1, reorder_level=4),
+        Inventory(business_id=business_a.id, outlet_id=central_warehouse.id, product_id=product_a.id, quantity=0, reorder_level=20),
+        Inventory(business_id=business_b.id, outlet_id=outlet_b.id, product_id=product_b.id, quantity=0, reorder_level=10),
+    ])
+    db.commit()
+
+    token = login(api, warehouse_user.username).json["token"]
+    headers = auth(token)
+    recommendations = api.get("/ai/replenishment", headers=headers)
+    assert recommendations.status_code == 200
+    by_outlet = {item["outlet_id"]: item for item in recommendations.json}
+    assert set(by_outlet) == {outlet_a.id, second_outlet.id}
+    assert by_outlet[outlet_a.id]["suggested_reorder"] == 3
+    assert by_outlet[second_outlet.id]["suggested_reorder"] == 3
+    assert by_outlet[outlet_a.id]["target_stock"] == 5
+    assert all(item["product_id"] == product_a.id for item in recommendations.json)
+
+    for path in (
+        "/report/revenue",
+        "/report/profit",
+        "/report/sales-count",
+        "/report/outlet-performance",
+        "/report/top-medicines",
+        "/report/fast-moving",
+    ):
+        assert api.get(path, headers=headers).status_code == 403
+
+
+def test_supply_order_lifecycle_and_role_access(api, tenants, db, monkeypatch):
+    from backend.services.inventory_service.models.batch import Batch
+    from backend.services.inventory_service.models.supply_order import SupplyOrder
+    from backend.services.inventory_service.routes import supply_order_route
+
+    business_a = tenants["businesses"][0]
+    outlet_a = tenants["outlets"][0]
+    product_a = tenants["products"][0]
+    source_warehouse = Outlet(
+        name="MedSupply Central",
+        location="Central",
+        type="warehouse",
+        business_id=business_a.id,
+    )
+    pharma_hub = Outlet(
+        name="PharmaHub",
+        location="Main",
+        type="warehouse",
+        business_id=business_a.id,
+    )
+    db.add_all([source_warehouse, pharma_hub])
+    db.flush()
+    pharmacist = User(
+        username="order_pharmacist",
+        password=bcrypt.hashpw(b"pass", bcrypt.gensalt(rounds=4)).decode(),
+        role="pharmacist",
+        outlet_id=outlet_a.id,
+        business_id=business_a.id,
+    )
+    warehouse = User(
+        username="MedSupply_Central",
+        password=bcrypt.hashpw(b"pass", bcrypt.gensalt(rounds=4)).decode(),
+        role="warehouse",
+        outlet_id=source_warehouse.id,
+        business_id=business_a.id,
+    )
+    pharma_hub_manager = User(
+        username="PharmaHub",
+        password=bcrypt.hashpw(b"pass", bcrypt.gensalt(rounds=4)).decode(),
+        role="warehouse",
+        outlet_id=pharma_hub.id,
+        business_id=business_a.id,
+    )
+    legacy_finance = User(
+        username="order_finance",
+        password=bcrypt.hashpw(b"pass", bcrypt.gensalt(rounds=4)).decode(),
+        role="finance",
+        outlet_id=outlet_a.id,
+        business_id=business_a.id,
+    )
+    db.add_all([pharmacist, warehouse, pharma_hub_manager, legacy_finance])
+    db.commit()
+
+    sent_sms = []
+    monkeypatch.setattr(
+        supply_order_route,
+        "send_admin_sms",
+        lambda message: sent_sms.append(message) or True,
+    )
+    monkeypatch.setenv("AI_BOS_ADMIN_PHONE", "+10000000000")
+    monkeypatch.setenv("AI_BOS_SMS_WEBHOOK_URL", "https://sms.test.invalid/send")
+    admin_headers = auth(login(api, tenants["users"][0].username).json["token"])
+    pharmacist_headers = auth(login(api, pharmacist.username).json["token"])
+    warehouse_headers = auth(login(api, warehouse.username).json["token"])
+    pharma_hub_headers = auth(login(api, pharma_hub_manager.username).json["token"])
+
+    warehouse_options = api.get("/outlet/warehouses", headers=admin_headers)
+    assert warehouse_options.status_code == 200
+    assert {item["name"] for item in warehouse_options.json} == {
+        "MedSupply Central", "PharmaHub",
+    }
+
+    converted_finance_login = login(api, legacy_finance.username)
+    assert converted_finance_login.status_code == 200
+    assert converted_finance_login.json["user"]["role"] == "pharmacist"
+    converted_finance_headers = auth(converted_finance_login.json["token"])
+
+    admin_order = api.post("/orders", headers=admin_headers, json={
+        "medicine_id": product_a.id,
+        "outlet_id": outlet_a.id,
+        "source_outlet_id": source_warehouse.id,
+        "quantity": 8,
+        "message": "Please prioritize this outlet.",
+    })
+    assert admin_order.status_code == 201
+    assert admin_order.json["order"]["status"] == "sent"
+    assert admin_order.json["order"]["source_outlet_name"] == source_warehouse.name
+
+    pharma_hub_order = api.post("/orders", headers=admin_headers, json={
+        "medicine_id": product_a.id,
+        "outlet_id": outlet_a.id,
+        "source_outlet_id": pharma_hub.id,
+        "quantity": 3,
+    })
+    assert pharma_hub_order.status_code == 201
+
+    pharmacist_request = api.post("/orders/request", headers=pharmacist_headers, json={
+        "medicine_id": product_a.id,
+        "quantity": 5,
+        "message": "Low stock; please replenish.",
+    })
+    assert pharmacist_request.status_code == 201
+    order_id = pharmacist_request.json["order"]["id"]
+    assert pharmacist_request.json["order"]["outlet_id"] == outlet_a.id
+    assert api.get("/orders", headers=converted_finance_headers).status_code == 200
+    assert api.post("/orders", headers=warehouse_headers, json={
+        "medicine_id": product_a.id, "outlet_id": outlet_a.id, "quantity": 1,
+    }).status_code == 403
+
+    warehouse_orders = api.get("/orders", headers=warehouse_headers)
+    assert warehouse_orders.status_code == 200
+    inbox_orders = warehouse_orders.json["orders"]
+    assert {order["id"] for order in inbox_orders} == {
+        admin_order.json["order"]["id"], order_id,
+    }
+    pharma_hub_inbox = api.get("/orders", headers=pharma_hub_headers).json["orders"]
+    assert {order["id"] for order in pharma_hub_inbox} == {
+        pharma_hub_order.json["order"]["id"], order_id,
+    }
+    request_in_inbox = next(order for order in inbox_orders if order["id"] == order_id)
+    assert request_in_inbox["message"] == "Low stock; please replenish."
+    assert api.get("/ai/chat", headers=warehouse_headers).status_code == 404
+
+    eta = "2026-12-20T12:00:00Z"
+    dispatched = api.patch(f"/orders/{order_id}/status", headers=warehouse_headers, json={
+        "status": "dispatched", "message": "Courier dispatched.",
+        "estimated_delivery_at": eta,
+    })
+    assert dispatched.status_code == 200
+    assert dispatched.json["order"]["estimated_delivery_at"] == eta
+    arrived = api.patch(f"/orders/{order_id}/status", headers=warehouse_headers, json={
+        "status": "arrived",
+        "batch_number": "LOT-500",
+        "expiry_date": "2099-12-31",
+        "message": "Received at outlet; awaiting Admin confirmation.",
+    })
+    assert arrived.status_code == 200
+    assert api.patch(f"/orders/{order_id}/status", headers=warehouse_headers, json={
+        "status": "arrived", "batch_number": "LOT-500", "expiry_date": "2099-12-31",
+    }).status_code == 409
+    assert db.query(Batch).filter_by(outlet_id=outlet_a.id, medicine_id=product_a.id).count() == 0
+
+    delivered = api.post(f"/orders/{order_id}/confirm-delivery", headers=admin_headers)
+    assert delivered.status_code == 200
+    assert delivered.json["order"]["status"] == "delivered"
+    db.expire_all()
+    received_batch = db.query(Batch).filter_by(
+        outlet_id=outlet_a.id, medicine_id=product_a.id,
+    ).one()
+    assert received_batch.batch_number == "LOT-500"
+    assert received_batch.quantity == 5
+    assert api.post(f"/orders/{order_id}/confirm-delivery", headers=admin_headers).status_code == 409
+    tracked = api.get("/orders", headers=pharmacist_headers).json["orders"][0]
+    assert [event["status"] for event in tracked["tracking"]] == [
+        "requested", "dispatched", "arrived", "delivered",
+    ]
+    assert len(sent_sms) == 6
+    assert all("AI-BOS order #" in message for message in sent_sms)
+    assert db.query(SupplyOrder).filter_by(id=order_id).one().status == "delivered"
+
+
 def test_ai_chat_and_demand_prediction_are_tenant_and_outlet_scoped(api, tenants, db, monkeypatch):
     from backend.services.ai_service.modules import demand_prediction
     token_a = login(api, tenants["users"][0].username).json["token"]
@@ -296,7 +566,7 @@ def test_ai_chat_and_demand_prediction_are_tenant_and_outlet_scoped(api, tenants
     replenish_a = api.get("/ai/replenishment", headers=headers_a).json
     replenish_b = api.get("/ai/replenishment", headers=headers_b).json
     assert all(item["medicine"] != "Product B" for item in replenish_a)
-    assert any(item["medicine"] == "Product B" for item in replenish_b)
+    assert not any(item["medicine"] == "Product B" for item in replenish_b)
     assert api.get(f"/ai/predict/{product_b.id}", headers=headers_a).status_code == 404
 
     # Legacy/inconsistent sales rows are also excluded unless both parent
@@ -312,7 +582,9 @@ def test_ai_chat_and_demand_prediction_are_tenant_and_outlet_scoped(api, tenants
     db.commit()
     monkeypatch.setattr(demand_prediction, "HAS_ML", False)
     predicted = api.get(f"/ai/predict/{product_a.id}", headers=headers_a)
-    assert predicted.status_code == 200 and predicted.json["predicted_demand"] == 5
+    assert predicted.status_code == 200
+    assert predicted.json["predicted_demand"] is None
+    assert predicted.json["status"] == "insufficient_data"
 
     # A non-admin in A sees only their assigned outlet, even within that business.
     second_outlet = Outlet(name="A other outlet", business_id=tenants["businesses"][0].id)
@@ -324,8 +596,7 @@ def test_ai_chat_and_demand_prediction_are_tenant_and_outlet_scoped(api, tenants
     db.commit()
     staff_token = login(api, "outlet_staff").json["token"]
     staff_revenue = api.post("/ai/chat", headers=auth(staff_token), json={"query": "revenue"})
-    assert "₹120.00" in staff_revenue.json["response"]
-    assert "₹6120.00" not in staff_revenue.json["response"]
+    assert staff_revenue.status_code == 403
 
 
 def test_default_outlets_are_created_and_retrieved_per_business(api, db):
@@ -375,3 +646,5 @@ def test_pharmacy_medicine_batch_sales_relationships(api, tenants):
     batches = {row["batch_number"]: row["quantity"] for row in api.get("/batch/all", headers=headers).json}
     assert batches == {"B1": 3, "B2": 5}
     assert sale.json["invoice"]["remaining_stock"] == 8
+    assert sale.json["invoice"]["outlet_name"] == outlet.name
+    assert sale.json["invoice"]["shop_name"] == "Business A"
